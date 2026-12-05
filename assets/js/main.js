@@ -1,19 +1,10 @@
 (function () {
   "use strict";
-
-  // Sticky nav background on scroll
+  // Sticky navigation
   var nav = document.getElementById("nav");
-  var onScroll = function () {
-    if (window.scrollY > 40) {
-      nav.classList.add("is-scrolled");
-    } else {
-      nav.classList.remove("is-scrolled");
-    }
-  };
+  function onScroll() { if (nav) nav.classList.toggle("is-scrolled", window.scrollY > 40); }
   document.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
-
-  // Mobile menu toggle
   var toggle = document.getElementById("navToggle");
   var menu = document.getElementById("navMenu");
   if (toggle && menu) {
@@ -28,134 +19,74 @@
       });
     });
   }
-
   // Scroll-triggered reveal
   var revealEls = document.querySelectorAll(".reveal");
   if ("IntersectionObserver" in window && revealEls.length) {
-    var io = new IntersectionObserver(
-      function (entries) {
-        entries.forEach(function (entry) {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("is-visible");
-            io.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.12, rootMargin: "0px 0px -60px 0px" }
-    );
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -60px 0px" });
     revealEls.forEach(function (el) { io.observe(el); });
   } else {
     revealEls.forEach(function (el) { el.classList.add("is-visible"); });
   }
-
-  // Ambient background: slow cursor response plus independent organic drift.
+  // Ambient background and hummingbird wake
   var animElements = document.querySelectorAll(".glow-blob, .floating-logo-graphic");
-  var motionQuery = window.matchMedia
-    ? window.matchMedia("(prefers-reduced-motion: reduce)")
-    : null;
+  var motionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
   var ambientFrame = null;
-
-  if (animElements.length && !(motionQuery && motionQuery.matches)) {
-    var mouseX = window.innerWidth / 2;
-    var mouseY = window.innerHeight / 2;
-    var targetX = mouseX;
-    var targetY = mouseY;
-    var lastTime = 0;
-
+  if (animElements.length) {
+    var mouseX = window.innerWidth / 2, mouseY = window.innerHeight / 2;
+    var targetX = mouseX, targetY = mouseY, lastTime = 0;
     document.addEventListener("mousemove", function (event) {
-      targetX = event.clientX;
-      targetY = event.clientY;
+      targetX = event.clientX; targetY = event.clientY;
     }, { passive: true });
-
-    // ---------- Hummingbird shadow wake (continuous motion-blur) ----------
     var canvas = document.getElementById("contrail");
     var ctx = canvas && canvas.getContext("2d");
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    var birdImg = new Image();
-    var birdReady = false;
-    var birdW = 0, birdH = 0;
+    var birdImg = new Image(), birdReady = false, birdW = 0, birdH = 0;
     birdImg.onload = function () {
-      birdReady = true;
-      birdW = birdImg.naturalWidth || 1;
-      birdH = birdImg.naturalHeight || 1;
+      birdReady = true; birdW = birdImg.naturalWidth || 1; birdH = birdImg.naturalHeight || 1;
     };
     birdImg.src = "assets/images/rl_goldlogo_t.png";
-
-    // Trail configurations
-    var TRAIL_DECAY = 0.15;     // controls how fast the trail fades out
-    var TRAIL_OPACITY = 0.18;   // opacity of each freshly-painted frame
-    var IDLE_CLEAR_MS = 400;    // clear canvas after this much stillness
-    var MOVE_EPSILON = 1.2;     // px of movement considered "not idle"
-
-    var lastPos = { x: -1, y: -1 };
-    var lastMoveAt = 0;
-
+    var TRAIL_DECAY = 0.20, TRAIL_OPACITY = 0.08;
+    var IDLE_CLEAR_MS = 400, MOVE_EPSILON = 1.2;
+    var lastPos = { x: -1, y: -1 }, lastMoveAt = 0;
     function sizeCanvas() {
-      if (!canvas) return;
-      var w = window.innerWidth;
-      var h = window.innerHeight;
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
-      canvas.style.width = w + "px";
-      canvas.style.height = h + "px";
+      if (!ctx) return;
+      var w = window.innerWidth, h = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
+      canvas.style.width = w + "px"; canvas.style.height = h + "px";
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
-
-    if (canvas) {
-      sizeCanvas();
-      window.addEventListener("resize", sizeCanvas);
-    }
-
+    if (ctx) { sizeCanvas(); window.addEventListener("resize", sizeCanvas); }
     function clearContrail() {
-      if (!ctx) return;
-      ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+      if (ctx) ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
     }
-
     function stepContrail(now) {
       if (!ctx || !birdReady || !birdW || !birdH) return;
-
       var logoEl = document.querySelector(".floating-logo-graphic");
       if (!logoEl) return;
-
       var r = logoEl.getBoundingClientRect();
-      var lx = r.left + r.width / 2;
-      var ly = r.top + r.height / 2;
-
-      var movedX = Math.abs(lx - lastPos.x);
-      var movedY = Math.abs(ly - lastPos.y);
-      var moved = movedX > MOVE_EPSILON || movedY > MOVE_EPSILON;
-
-      if (moved) {
-        lastMoveAt = now;
-      } else if (now - lastMoveAt > IDLE_CLEAR_MS) {
-        // Idle long enough — hard clear so nothing lingers
-        clearContrail();
-        lastPos.x = lx;
-        lastPos.y = ly;
-        return;
+      var lx = r.left + r.width / 2, ly = r.top + r.height / 2;
+      var moved = Math.abs(lx - lastPos.x) > MOVE_EPSILON || Math.abs(ly - lastPos.y) > MOVE_EPSILON;
+      if (moved) lastMoveAt = now;
+      else if (now - lastMoveAt > IDLE_CLEAR_MS) {
+        clearContrail(); lastPos.x = lx; lastPos.y = ly; return;
       }
-
-      lastPos.x = lx;
-      lastPos.y = ly;
-
-      var w = canvas.width / dpr;
-      var h = canvas.height / dpr;
-
-      // 1) Smoothly fade out the canvas using standard alpha blending over transparent black,
-      // avoiding any destructive destination-out washing out effects.
+      lastPos.x = lx; lastPos.y = ly;
+      // Fade existing pixels without painting an opaque background.
       ctx.save();
-      ctx.globalCompositeOperation = "source-over";
-      ctx.fillStyle = "rgba(13, 13, 15, " + TRAIL_DECAY + ")";
-      ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.fillStyle = "rgba(0, 0, 0, " + TRAIL_DECAY + ")";
+      ctx.fillRect(0, 0, canvas.width / dpr, canvas.height / dpr);
       ctx.restore();
-
-      // 2) Only paint a new ghost if the bird actually moved.
       if (!moved) return;
-
-      var drawW = r.width * 0.92;
-      var drawH = drawW * (birdH / birdW);
-
+      var drawW = r.width * 0.92, drawH = drawW * (birdH / birdW);
       ctx.save();
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = TRAIL_OPACITY;
@@ -163,206 +94,117 @@
       ctx.drawImage(birdImg, lx - drawW / 2, ly - drawH / 2, drawW, drawH);
       ctx.restore();
     }
-
     function animateAmbient(timestamp) {
-      if (document.hidden || (motionQuery && motionQuery.matches)) {
-        ambientFrame = null;
-        return;
-      }
-
+      if (document.hidden || (motionQuery && motionQuery.matches)) { ambientFrame = null; return; }
       var delta = lastTime ? Math.min(timestamp - lastTime, 32) : 16;
       lastTime = timestamp;
       var easing = 1 - Math.pow(1 - 0.04, delta / 16.67);
-
-      mouseX += (targetX - mouseX) * easing;
-      mouseY += (targetY - mouseY) * easing;
-
-      var moveX = mouseX - window.innerWidth / 2;
-      var moveY = mouseY - window.innerHeight / 2;
+      mouseX += (targetX - mouseX) * easing; mouseY += (targetY - mouseY) * easing;
+      var moveX = mouseX - window.innerWidth / 2, moveY = mouseY - window.innerHeight / 2;
       var time = timestamp * 0.00018;
-
       animElements.forEach(function (element, index) {
         var isLogo = element.classList.contains("floating-logo-graphic");
         var speed = parseFloat(element.getAttribute("data-speed")) || (isLogo ? 0.6 : 0.03);
         var phase = index * 2.1;
         var ambientX = isLogo ? 0 : Math.sin(time + phase) * 22;
         var ambientY = isLogo ? 0 : Math.cos(time * 0.9 + phase) * 22;
-        var x = moveX * speed + ambientX;
-        var y = moveY * speed + ambientY;
-
+        var x = moveX * speed + ambientX, y = moveY * speed + ambientY;
         element.style.setProperty("--float-x", x.toFixed(2) + "px");
         element.style.setProperty("--float-y", y.toFixed(2) + "px");
-
         if (element.classList.contains("glow-blob")) {
-          element.style.transform = "translate3d(" +
-            x.toFixed(2) + "px, " + y.toFixed(2) + "px, 0)";
+          element.style.transform = "translate3d(" + x.toFixed(2) + "px, " + y.toFixed(2) + "px, 0)";
         }
       });
-
       stepContrail(timestamp);
-
       ambientFrame = window.requestAnimationFrame(animateAmbient);
     }
-
     function startAmbientAnimation() {
-      if (!ambientFrame && !document.hidden && !(motionQuery && motionQuery.matches)) {
-        lastTime = 0;
-        ambientFrame = window.requestAnimationFrame(animateAmbient);
+      if (ambientFrame === null && !document.hidden && !(motionQuery && motionQuery.matches)) {
+        lastTime = 0; ambientFrame = window.requestAnimationFrame(animateAmbient);
       }
     }
-
     function stopAmbientAnimation() {
-      if (ambientFrame) {
-        window.cancelAnimationFrame(ambientFrame);
-        ambientFrame = null;
-      }
-      clearContrail();
-      lastPos.x = -1;
-      lastPos.y = -1;
+      if (ambientFrame !== null) { window.cancelAnimationFrame(ambientFrame); ambientFrame = null; }
+      clearContrail(); lastPos.x = -1; lastPos.y = -1;
     }
-
     document.addEventListener("visibilitychange", function () {
-      if (document.hidden) {
-        stopAmbientAnimation();
-      } else {
-        startAmbientAnimation();
-      }
+      if (document.hidden) stopAmbientAnimation(); else startAmbientAnimation();
     });
-
     if (motionQuery) {
       var onMotionPreferenceChange = function (event) {
         if (event.matches) {
           stopAmbientAnimation();
           animElements.forEach(function (element) {
-            element.style.removeProperty("--float-x");
-            element.style.removeProperty("--float-y");
-            if (element.classList.contains("glow-blob")) {
-              element.style.transform = "";
-            }
+            element.style.removeProperty("--float-x"); element.style.removeProperty("--float-y");
+            if (element.classList.contains("glow-blob")) element.style.transform = "";
           });
-        } else {
-          startAmbientAnimation();
-        }
+        } else startAmbientAnimation();
       };
-
-      if (motionQuery.addEventListener) {
-        motionQuery.addEventListener("change", onMotionPreferenceChange);
-      } else if (motionQuery.addListener) {
-        motionQuery.addListener(onMotionPreferenceChange);
-      }
+      if (motionQuery.addEventListener) motionQuery.addEventListener("change", onMotionPreferenceChange);
+      else if (motionQuery.addListener) motionQuery.addListener(onMotionPreferenceChange);
     }
-
     startAmbientAnimation();
   }
-
-  // Single-line vertical ticker (Studio section engineering list)
+  // Single-line vertical studio ticker
   var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
   document.querySelectorAll("[data-ticker]").forEach(function (root) {
     var track = root.querySelector("[data-ticker-track]");
     var viewport = root.querySelector(".ticker-viewport");
     var dotsWrap = root.querySelector("[data-ticker-dots]");
     if (!track || !viewport) return;
-
-    var items = Array.prototype.slice.call(track.children);
-    var count = items.length;
+    var items = Array.prototype.slice.call(track.children), count = items.length;
     if (count < 2) return;
-
-    if (reducedMotion) {
-      root.classList.add("is-static");
-      return;
-    }
-
-    // Build progress dots
+    if (reducedMotion) { root.classList.add("is-static"); return; }
     var dots = [];
-    if (dotsWrap) {
-      items.forEach(function (_, i) {
-        var d = document.createElement("span");
-        d.className = "ticker-dot" + (i === 0 ? " is-active" : "");
-        dotsWrap.appendChild(d);
-        dots.push(d);
-      });
-    }
-
-    // Duplicate the first row at the end for a seamless wrap-around
+    if (dotsWrap) items.forEach(function (_, i) {
+      var d = document.createElement("span");
+      d.className = "ticker-dot" + (i === 0 ? " is-active" : "");
+      dotsWrap.appendChild(d); dots.push(d);
+    });
     var clone = items[0].cloneNode(true);
-    clone.setAttribute("aria-hidden", "true");
-    track.appendChild(clone);
-
-    var index = 0;
-    var rowHeight = 0;
-
+    clone.setAttribute("aria-hidden", "true"); track.appendChild(clone);
+    var index = 0, rowHeight = 0;
     function measure() {
-      items.forEach(function (li) { li.style.height = ""; });
-      clone.style.height = "";
-
-      rowHeight = items.reduce(function (max, li) {
-        return Math.max(max, li.getBoundingClientRect().height);
-      }, 0);
-
+      items.forEach(function (li) { li.style.height = ""; }); clone.style.height = "";
+      rowHeight = items.reduce(function (max, li) { return Math.max(max, li.getBoundingClientRect().height); }, 0);
       items.forEach(function (li) { li.style.height = rowHeight + "px"; });
-      clone.style.height = rowHeight + "px";
-
-      viewport.style.height = rowHeight + "px";
-      track.classList.add("no-transition");
-      track.style.transform = "translateY(-" + index * rowHeight + "px)";
-      track.offsetHeight;
-      track.classList.remove("no-transition");
+      clone.style.height = rowHeight + "px"; viewport.style.height = rowHeight + "px";
+      track.classList.add("no-transition"); track.style.transform = "translateY(-" + index * rowHeight + "px)";
+      track.offsetHeight; track.classList.remove("no-transition");
     }
-
     function setActiveDot(i) {
       if (!dots.length) return;
       dots.forEach(function (d) { d.classList.remove("is-active"); });
       dots[i % count].classList.add("is-active");
     }
-
     function advance() {
-      index++;
-      track.style.transform = "translateY(-" + index * rowHeight + "px)";
-      setActiveDot(index);
-
+      if (index >= count) return;
+      index++; track.style.transform = "translateY(-" + index * rowHeight + "px)"; setActiveDot(index);
       if (index === count) {
         track.addEventListener("transitionend", function snapBack() {
           track.removeEventListener("transitionend", snapBack);
-          track.classList.add("no-transition");
-          index = 0;
-          track.style.transform = "translateY(0)";
-          track.offsetHeight;
-          track.classList.remove("no-transition");
+          track.classList.add("no-transition"); index = 0; track.style.transform = "translateY(0)";
+          track.offsetHeight; track.classList.remove("no-transition");
         }, { once: true });
       }
     }
-
     measure();
-
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(measure);
-    }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
     window.setTimeout(measure, 1200);
-
-    var timer = window.setInterval(advance, 3800);
-
-    var resizeTimeout;
-    window.addEventListener("resize", function () {
-      clearTimeout(resizeTimeout);
-      resizeTimeout = setTimeout(measure, 150);
-    });
-
+    var timer = window.setInterval(advance, 3800), resizeTimeout;
+    window.addEventListener("resize", function () { clearTimeout(resizeTimeout); resizeTimeout = setTimeout(measure, 150); });
     document.addEventListener("visibilitychange", function () {
-      if (document.hidden) {
-        clearInterval(timer);
-      } else {
-        timer = window.setInterval(advance, 3800);
-      }
+      clearInterval(timer);
+      if (!document.hidden) timer = window.setInterval(advance, 3800);
     });
   });
 })();
-
-// Cloudflare Web Analytics
+// Cloudflare Web Analytics (existing integration)
 (function () {
   var beacon = document.createElement("script");
   beacon.type = "module";
   beacon.src = "https://static.cloudflareinsights.com/beacon.min.js";
   beacon.setAttribute("data-cf-beacon", '{"token": "0c23be45c4a0464aa7a467bf9286dfa2"}');
-  document.getElementById("nav").after(beacon); // safe append
+  var nav = document.getElementById("nav");
+  if (nav) nav.after(beacon); else document.body.appendChild(beacon);
 })();
