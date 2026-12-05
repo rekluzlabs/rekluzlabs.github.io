@@ -3,408 +3,118 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Rekluz Labs — Independent Android Software Studio</title>
-<meta name="description" content="Rekluz Labs is a solo-operated Android software studio in Vancouver, BC, building privacy-first, ad-free applications engineered to last, including Nikakudori Mahjong, Akachan's Adventures, NarraWeave, and MakoRevive." />
-<meta property="og:title" content="Rekluz Labs — Independent Android Software Studio" />
-<meta property="og:description" content="Privacy by architecture, not by policy. Independent Android software built without compromise." />
+<title>Our Philosophy — Rekluz Labs</title>
+<meta name="description" content="The Rekluz Labs philosophy: independence, integrity, privacy by architecture, responsible innovation and purposeful software." />
+<meta property="og:title" content="Our Philosophy — Rekluz Labs" />
+<meta property="og:description" content="Technology should serve people. Never the other way around." />
 <meta property="og:type" content="website" />
-<meta property="og:image" content="assets/images/og-image.jpg" />
+<meta property="og:image" content="https://rekluzlabs.github.io/assets/images/og-image.jpg" />
+<link rel="canonical" href="https://rekluzlabs.github.io/mission.html" />
 <link rel="icon" type="image/png" href="assets/images/favicon.png" />
-
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500;0,600;1,500;1,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-
 <link rel="stylesheet" href="assets/css/style.css" />
-
-<!-- Custom additions to style the brand assets and screenshots cleanly -->
 <style>
-  /* Styling for the brand logo in the top-right hero position */
-  .hero-portrait img {
-    max-width: 100%;
-    height: auto;
-    object-fit: contain;
-    filter: drop-shadow(0 10px 30px rgba(0, 0, 0, 0.25));
-  }
-
-  /* Styling for the product screenshots inside product cards */
-  .product-card-image {
-    display: block;
-    width: 100%;
-    height: auto;
-    margin-top: 20px;
-    border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    object-fit: cover;
-    transition: transform 0.2s ease;
-  }
-  .product-card:hover .product-card-image {
-    transform: translateY(-2px);
-  }
+:root { --bg:#0b0e15; --bg-alt:#141923; --text:#f5f5f7; --text-dim:#c8cdd6; --text-faint:#b8c0cc; --gold:#e5c158; --accent:#d4af37; --border:#343b48; }
+body.philosophy-page { background:var(--bg); color:var(--text); isolation:isolate; }
+.philosophy-page .nav { background:rgba(11,14,21,.97); border-bottom:1px solid var(--border); }
+.philosophy-page .nav-links a[aria-current] { color:var(--gold); }
+.philosophy-page a:focus-visible { outline:2px solid var(--gold); outline-offset:5px; }
+.philosophy-page section[id] { scroll-margin-top:100px; }
+.skip-link { position:fixed; top:8px; left:8px; z-index:2000; padding:12px; background:var(--bg); color:var(--text); transform:translateY(-150%); }
+.skip-link:focus { transform:none; }
+.statement-hero { position:relative; overflow:hidden; padding:155px 0 76px; border-bottom:1px solid var(--border); }
+.statement-hero::before { content:""; position:absolute; inset:0; z-index:-1; background:radial-gradient(ellipse at 85% 25%,rgba(212,175,55,.10),transparent 50%),radial-gradient(ellipse at 15% 80%,rgba(36,86,166,.14),transparent 55%); animation:statement-drift 22s ease-in-out infinite alternate; }
+@keyframes statement-drift { to { transform:scale(1.12) translateX(2%); } }
+.statement-hero-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,300px); align-items:center; gap:48px; }
+.statement-hero h1 { font-size:clamp(40px,5.6vw,76px); letter-spacing:-.035em; line-height:1.08; margin:20px 0 28px; }
+.statement-hero h1 em { display:block; color:var(--gold); font-weight:500; }
+.statement-intro { max-width:720px; font-size:clamp(17px,2vw,20px); line-height:1.75; }
+.statement-mark { width:100%; max-width:280px; height:auto; justify-self:center; filter:drop-shadow(0 12px 35px rgba(212,175,55,.12)); }
+.statement-actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:32px; }
+.statement-opening { max-width:820px; margin:auto; padding:76px 24px; }
+.statement-opening p { font-size:19px; line-height:1.85; margin-bottom:20px; }
+.statement-opening p:last-child { margin:0; color:var(--text); font-family:var(--font-serif); font-size:clamp(23px,3vw,30px); line-height:1.5; }
+.statement-section { padding:76px 0; border-top:1px solid var(--border); }
+.statement-section .section-head { margin-bottom:36px; }
+.statement-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
+.statement-card { background:var(--bg-alt); border:1px solid var(--border); border-radius:14px; padding:clamp(24px,4vw,40px); }
+.statement-card svg { width:32px; height:32px; color:var(--gold); margin-bottom:20px; }
+.statement-card h3 { font-size:clamp(25px,3vw,32px); margin-bottom:18px; }
+.statement-card p { font-size:16px; line-height:1.8; margin-bottom:16px; }
+.statement-card p:last-child { margin-bottom:0; }
+.statement-card .closing-line { color:var(--gold); }
+.statement-commitments { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; list-style:none; }
+.statement-commitments li { padding:20px; border-top:1px solid var(--gold); background:var(--bg-alt); color:var(--text-dim); line-height:1.6; }
+.statement-commitments strong { display:block; color:var(--text); font-size:18px; }
+.statement-quote { text-align:center; padding:90px 24px; background:radial-gradient(ellipse at center,rgba(212,175,55,.07),transparent 70%); border-top:1px solid var(--border); }
+.statement-quote blockquote { max-width:850px; margin:0 auto 28px; font:italic 500 clamp(29px,4.4vw,48px)/1.35 var(--font-serif); color:var(--gold); }
+.statement-quote p { margin:10px auto; }
+.statement-quote .statement-actions { justify-content:center; }
+.philosophy-page .footer-grid { grid-template-columns:1.5fr 1fr 1fr; }
+@media(max-width:900px) { .statement-hero-grid { grid-template-columns:1fr; gap:24px; } .statement-mark { max-width:150px; grid-row:1; justify-self:start; } .statement-hero { padding-top:120px; } }
+@media(max-width:640px) { .statement-grid,.statement-commitments,.philosophy-page .footer-grid { grid-template-columns:1fr; } .statement-section,.statement-opening { padding-top:48px; padding-bottom:48px; } .statement-hero { padding-bottom:48px; } .statement-quote { padding:60px 24px; } }
+@media(prefers-reduced-motion:reduce) { .statement-hero::before { animation:none; } }
 </style>
 </head>
-<body>
-
-<!-- ================= NAV ================= -->
-<nav class="nav" id="nav">
-  <div class="container">
-    <a href="#top" class="brand">
-      <img src="assets/images/mark-transparent.png" alt="Rekluz Labs mark" />
-      Rekluz Labs
-    </a>
-
-    <div class="nav-menu" id="navMenu">
-      <div class="nav-links">
-        <a href="#about">Studio</a>
-        <a href="#principles">Principles</a>
-        <a href="#mission">Values</a>
-        <a href="#apps">Apps</a>
-        <a href="#trust">Policies</a>
-      </div>
-      <div class="nav-actions">
-        <a class="btn btn-primary" href="#apps">Explore Our Apps</a>
-      </div>
-    </div>
-
-    <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round"/></svg>
-    </button>
-  </div>
-</nav>
-
-<!-- ================= HERO ================= -->
-<header class="hero" id="top">
-  <div class="container hero-grid">
-    <div>
-      <span class="eyebrow">Independent Android Software Studio</span>
-      <h1>Software built<br />with <span class="accent">purpose</span>, not pressure.</h1>
-      <p class="hero-lede">Rekluz Labs is an indie studio in Vancouver, BC, designing Android applications that respect the people who use them. Private by architecture, free of manipulation, and built as dependable tools, not subscriptions.</p>
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="#apps">
-          Explore Our Apps
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </a>
-        <a class="btn btn-ghost" href="#mission">How We Build</a>
-      </div>
-      <div class="hero-meta">
-        <div><strong>9</strong>Applications shipped &amp; in development</div>
-        <div><strong>1</strong>Developer, full ownership end-to-end</div>
-        <div><strong>0</strong>Ads, trackers, or in-app purchases</div>
-      </div>
-    </div>
-
-    <!-- Embedded high-fidelity transparent brand logo in the top-right column -->
-    <div class="hero-portrait reveal">
-      <img src="https://rekluzlabs.github.io/RL_transparent.png" alt="Rekluz Labs transparent brand mark" />
-    </div>
-  </div>
-</header>
-
-<div class="strip">
-  <div class="container">
-    <span>Nikakudori Mahjong</span>
-    <span>Akachan's Adventures</span>
-    <span>NarraWeave</span>
-    <span>MakoRevive</span>
-    <span>Vancouver, BC</span>
-  </div>
-</div>
-
-<!-- ================= ABOUT ================= -->
-<section class="section" id="about">
-  <div class="container about-grid">
-    <div class="about-copy reveal">
-      <span class="eyebrow">The Studio</span>
-      <h2>One developer. Every layer, one point of view.</h2>
-      <p class="about-lede">Rekluz Labs designs, builds, tests, and maintains every application in-house with no studio-for-hire, no outsourced growth team, no ad network deciding what the product becomes.</p>
-    </div>
-    <div class="reveal">
-      <p style="color:var(--text-dim); font-size:16.5px;">Because one person is accountable for the whole product, technical decisions and ethical ones stay aligned instead of getting negotiated apart in a roadmap meeting. That shows up in concrete engineering choices, not just a policy page:</p>
-      <div class="about-ticker" data-ticker>
-        <div class="ticker-viewport">
-          <ul class="ticker-track" data-ticker-track>
-            <li><span>Native Android development</span><span>Kotlin</span></li>
-            <li><span>Processing kept on-device wherever practical</span><span>Offline-first</span></li>
-            <li><span>No advertising networks or behavioral trackers</span><span>Zero telemetry</span></li>
-            <li><span>Only the permissions a feature actually needs</span><span>Minimal scope</span></li>
-            <li><span>Long-term maintenance over rapid re-releases</span><span>Sustained support</span></li>
-          </ul>
-        </div>
-        <div class="ticker-dots" data-ticker-dots aria-hidden="true"></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ================= PRINCIPLES ================= -->
-<section class="section" id="principles" style="padding-top:0;">
-  <div class="container">
-    <div class="section-head reveal">
-      <span class="eyebrow">Core Principles</span>
-      <h2>What every release is checked against.</h2>
-    </div>
-
-    <div class="principles-grid reveal">
-      <div class="principle">
-        <svg class="principle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2l8 3.5v6c0 5-3.4 8.7-8 10.5-4.6-1.8-8-5.5-8-10.5v-6L12 2z" stroke-linejoin="round"/></svg>
-        <h3>Privacy First</h3>
-        <p>Your data belongs to you. Applications collect only what a feature strictly requires, and nothing is sold or shared.</p>
-      </div>
-      <div class="principle">
-        <svg class="principle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2l2.5 6.5L21 11l-6.5 2.5L12 20l-2.5-6.5L3 11l6.5-2.5L12 2z" stroke-linejoin="round"/></svg>
-        <h3>Quality Over Quantity</h3>
-        <p>Rather than shipping many rushed products, each application is deliberately designed and continually refined.</p>
-      </div>
-      <div class="principle">
-        <svg class="principle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 21s-7-4.35-9.5-9C0.8 8.1 2.5 4.5 6 4c2-.3 3.7.7 6 3 2.3-2.3 4-3.3 6-3 3.5.5 5.2 4.1 3.5 8-2.5 4.65-9.5 9-9.5 9z"/></svg>
-        <h3>User Respect</h3>
-        <p>No manipulative advertising, no deceptive subscriptions, no dark patterns. Communication stays direct and clear.</p>
-      </div>
-      <div class="principle">
-        <svg class="principle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12a8 8 0 1116 0 8 8 0 01-16 0z"/><path d="M12 8v4l3 2" stroke-linecap="round"/></svg>
-        <h3>Built to Last</h3>
-        <p>Long-term support, regular updates, and development practices that hold up rather than accumulate debt.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ================= VALUES ================= -->
-<section class="section mission" id="mission">
-  <div class="container mission-inner reveal">
-    <span class="eyebrow">Values</span>
-    <blockquote>"Rekluz Labs is committed to building applications that are private by architecture, not by policy."</blockquote>
-    <p class="mission-sub">All applications are distributed free of charge, with no advertisements, subscriptions, or in-app purchases. This is a deliberate rejection of the incentives that prioritize engagement over user benefit. Each product is tested against real-world conditions and documented transparently, with technical and ethical decisions made by the same person, at the same time.</p>
-    <a class="btn btn-ghost" href="mission.html">
-      Our Philosophy
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </a>
-  </div>
-</section>
-
-<!-- ================= PRODUCTS ================= -->
-<section class="section" id="apps">
-  <div class="container">
-    <div class="section-head reveal">
-      <span class="eyebrow">Products</span>
-      <h2>Check the playstore to see which apps are featured. More are taking shape.</h2>
-      <p>Each product gets its own dedicated page covering features, permissions, and policies in full.</p>
-    </div>
-
-    <div class="products-grid reveal">
-
-      <!-- ================= NIKAKUDORI MAHJONG ================= -->
-      <article class="product-card">
-        <div class="product-top">
-          <div>
-            <span class="product-kicker">Game</span>
-          </div>
-          <span class="product-status is-live">Available on Google Play</span>
-        </div>
-        <h3>Nikakudori Mahjong</h3>
-        <p>Tile-matching solitaire with a serene Japanese aesthetic with no ads, no timers pushing you toward a purchase, just the game.</p>
-        <a class="product-link" href="https://play.google.com/store/apps/details?id=com.rekluzlabs.nikaku_dori_mahjong" target="_blank" rel="noopener">
-          View on Google Play
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </a>
-        <img class="product-card-image" src="https://rekluzlabs.github.io/nikakudorimahjong/nikakudori_image.png" alt="Serene gameplay overview of Nikakudori Mahjong" />
-      </article>
-
-      <!-- ================= AKACHAN'S ADVENTURES ================= -->
-      <article class="product-card">
-        <div class="product-top">
-          <div>
-            <span class="product-kicker">Game</span>
-          </div>
-          <span class="product-status is-live">Available on Google Play</span>
-        </div>
-        <h3>Akachan's Adventures</h3>
-        <p>A bubble-popping arcade adventure built for quick, lighthearted sessions and designed with a young, curious audience in mind.</p>
-        <a class="product-link" href="https://play.google.com/store/apps/details?id=com.rekluzlabs.akachan" target="_blank" rel="noopener">
-          View on Google Play
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </a>
-        <img class="product-card-image" src="https://rekluzlabs.github.io/AkachansAdventures/akachan_image.png" alt="Lighthearted bubble popping in Akachan's Adventures" />
-      </article>
-
-     <!-- ================= NARRAWEAVE ================= -->
-      <article class="product-card">
-        <div class="product-card-row">
-          <div class="product-card-text">
-            <div class="product-top">
-              <div>
-                <span class="product-kicker">App</span>
-              </div>
-              <a class="product-status is-live" href="https://play.google.com/store/apps/details?id=com.rekluzlabs.narraweave" target="_blank" rel="noopener">View on Google Play</a>
-            </div>
-            <h3>NarraWeave</h3>
-            <p>A bring-your-own-key serial fiction platform. Stories are generated through an AI provider of your choosing, using your own API key and nothing routes through Rekluz Labs infrastructure.</p>
-            <a class="product-link" href="narraweave/">
-              Learn More
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </a>
-          </div>
-          <img class="product-card-image-side" src="https://rekluzlabs.github.io/narraweave/narra_image.png" alt="NarraWeave serial fiction reading experience" />
-        </div>
-      </article>
-
-      <!-- ================= MAKOREVIVE ================= -->
-      <article class="product-card">
-        <div class="product-card-row">
-          <div class="product-card-text">
-            <div class="product-top">
-              <div>
-                <span class="product-kicker">App</span>
-              </div>
-              <a class="product-status is-live" href="https://play.google.com/store/apps/details?id=com.rekluzlabs.makorevive" target="_blank" rel="noopener">View on Google Play</a>
-            </div>
-            <h3>MakoRevive</h3>
-            <p>Privacy-first, on-device AI photo restoration. Old memories are repaired and enhanced entirely on your phone. Your photos never leave the device.</p>
-            <a class="product-link" href="makorevive/">
-              Learn More
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </a>
-          </div>
-          <img class="product-card-image-side" src="https://rekluzlabs.github.io/makorevive/makorevive_image.png" alt="MakoRevive on-device photo restoration" />
-        </div>
-      </article>
-
-    </div>
-        <!-- ================= APPS IN DEVELOPMENT LINK ================= -->
-    <div style="text-align: center; margin-top: 3rem;">
-      <a class="product-link" href="indevelopment/index.html" style="font-size: 1.125rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.5rem;">
-        Apps in Development
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </a>
-    </div>
-
-  </div>
-</section>
-
-<!-- ================= PHILOSOPHY ================= -->
-<section class="section" style="background:var(--bg-alt); border-top:1px solid var(--border-hairline); border-bottom:1px solid var(--border-hairline);">
-  <div class="container">
-    <div class="section-head reveal">
-      <span class="eyebrow">Development Philosophy</span>
-      <h2>How it gets built, not just what ships.</h2>
-    </div>
-
-    <div class="philosophy-grid reveal">
-      <div class="philosophy-copy">
-        <p>Most indie developers don't talk about their process but Rekluz Labs treats it as part of the product. Every application is designed with maintainability and longevity as first-class requirements, not an afterthought once something breaks.</p>
-        <p>Technical decisions and their tradeoffs are documented as they're made, and tested against real-world conditions rather than abstract benchmarks. Thoughtful design and sound engineering are treated as the same discipline, expressed at different layers of the same product.</p>
-      </div>
-      <ul class="philosophy-list">
-        <li>Native Android development</li>
-        <li>Modern Material Design</li>
-        <li>Accessibility as a default</li>
-        <li>Performance optimization</li>
-        <li>Battery efficiency</li>
-        <li>Reliable, ongoing updates</li>
-        <li>Continuous refinement</li>
-        <li>Transparent tradeoffs</li>
-      </ul>
-    </div>
-  </div>
-</section>
-
-<!-- ================= TRUST ================= -->
-<section class="section" id="trust">
-  <div class="container">
-    <div class="section-head reveal">
-      <span class="eyebrow">Trust &amp; Transparency</span>
-      <h2>Policies aren't hidden in a footer here.</h2>
-      <p>Every commitment above is backed by a document you can actually read.</p>
-    </div>
-
-    <div class="trust-grid reveal">
-      <div class="trust-card">
-        <span>Studio-wide</span>
-        <h4>Mission Statement</h4>
-        <p>The principles every Rekluz Labs product is designed against, in full.</p>
-        <a class="product-link" href="mission.html">Read document
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </a>
-      </div>
-      <div class="trust-card">
-        <span>MakoRevive</span>
-        <h4>Terms of Use</h4>
-        <p>How the on-device restoration app can and can't be used.</p>
-        <a class="product-link" href="makorevive/terms_of_use.html">Read document
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </a>
-      </div>
-      <div class="trust-card">
-        <span>Akachan's Adventures</span>
-        <h4>Privacy Policy</h4>
-        <p>What is and, more importantly, isn't collected in the game.</p>
-        <a class="product-link" href="AkachansAdventures/privacy-policy.html">Read document
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </a>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ================= CTA ================= -->
-<section class="section cta reveal">
-  <div class="container">
-    <h2>Building an Android app people can actually trust starts with knowing who made it</h2>
-    <p>Rekluz Labs is one developer, reachable directly with no support ticket queue in between.</p>
-    <div class="hero-actions">
-      <a class="btn btn-primary" href="mailto:rekluzlabs@gmail.com">Get in Touch</a>
-      <a class="btn btn-ghost" href="https://github.com/RekluzLabs" target="_blank" rel="noopener">View on GitHub</a>
-    </div>
-  </div>
-</section>
-
-<!-- ================= FOOTER ================= -->
-<footer>
-  <div class="container">
-    <div class="footer-grid">
-      <div>
-        <div class="footer-brand">
-          <img src="assets/images/mark-transparent.png" alt="Rekluz Labs mark" />
-          Rekluz Labs
-        </div>
-        <p class="footer-tagline">Independent Android software, built without compromise. Vancouver, BC.</p>
-      </div>
-      <div class="footer-col">
-        <h5>Apps</h5>
-        <ul>
-          <li><a href="index.html#apps">Nikakudori Mahjong</a></li>
-          <li><a href="index.html#apps">Akachan's Adventures</a></li>
-          <li><a href="narraweave/">NarraWeave</a></li>
-          <li><a href="makorevive/">MakoRevive</a></li>
-        </ul>
-      </div>
-      <div class="footer-col">
-        <h5>Studio</h5>
-        <ul>
-          <li><a href="index.html#about">About</a></li>
-          <li><a href="index.html#principles">Principles</a></li>
-          <li><a href="mission.html">Mission Statement</a></li>
-          <li><a href="https://github.com/RekluzLabs" target="_blank" rel="noopener">GitHub</a></li>
-        </ul>
-      </div>
-      <div class="footer-col">
-        <h5>Policies</h5>
-        <ul>
-          <li><a href="mission.html">Mission Statement</a></li>
-          <li><a href="makorevive/terms_of_use.html">MakoRevive Terms</a></li>
-          <li><a href="AkachansAdventures/privacy-policy.html">Akachan's Privacy Policy</a></li>
-          <li><a href="mailto:rekluzlabs@gmail.com">Contact</a></li>
-        </ul>
-      </div>
-    </div>
-    <div class="footer-bottom">
-      <span>© 2026 Rekluz Labs. Vancouver, BC.</span>
-      <span>Zero ads. Zero trackers. Zero compromises.</span>
-    </div>
-  </div>
-</footer>
-
+<body class="philosophy-page">
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="nav" id="nav" aria-label="Main navigation"><div class="container">
+<a href="index.html" class="brand"><img src="assets/images/mark-transparent.png" alt="" />Rekluz Labs</a>
+<div class="nav-menu" id="navMenu"><div class="nav-links"><a href="index.html">Home</a><a href="#principles" aria-current="page">Philosophy</a><a href="#commitment">Commitment</a><a href="index.html#trust">Policies</a></div><div class="nav-actions"><a class="btn btn-primary" href="index.html#apps">Explore Our Apps</a></div></div>
+<button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-controls="navMenu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round"/></svg></button>
+</div></nav>
+<main id="main">
+<header class="statement-hero" id="top"><div class="container statement-hero-grid"><div>
+<span class="eyebrow">The Rekluz Labs Philosophy</span><span class="eyebrow" style="color:var(--text-faint)">Independence. Integrity. Purpose.</span>
+<h1>Technology should serve people. <em>Never the other way around.</em></h1>
+<p class="statement-intro">Rekluz Labs is an independent software studio founded on the belief that technology should enrich everyday life without compromising personal privacy, individual freedom or trust.</p>
+<div class="statement-actions"><a class="btn btn-primary" href="#principles">Our Principles</a><a class="btn btn-ghost" href="index.html">Back to the Studio</a></div>
+</div><img class="statement-mark" src="RL_transparent.png" alt="Rekluz Labs hummingbird emblem" /></div></header>
+<section class="statement-opening" aria-label="Our purpose"><p>Our purpose is to create thoughtful, dependable applications that deliver meaningful experiences through intuitive design, responsible engineering and an uncompromising respect for the people who use them.</p><p>Success is not measured by the number of products released, the size of an organization or the amount of time users spend within an application. It is measured by the value those products bring to people's lives.</p></section>
+<section class="statement-section" id="principles"><div class="container"><div class="section-head"><span class="eyebrow">Our guiding principles</span><h2>What shapes every decision.</h2></div><div class="statement-grid">
+<article class="statement-card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 4v6c0 5-4 8-8 10-4-2-8-5-8-10V6z"/></svg><h3>Privacy by Architecture</h3>
+<p>Privacy is a fundamental design requirement, not an optional feature or a marketing strategy.</p>
+<p>Applications are designed to minimize unnecessary data collection, permissions and external dependencies. Wherever practical, processing and storage remain on the user’s device.</p>
+<p>When external services are required, their purpose should be clearly communicated, and users should retain meaningful control over their participation.</p>
+<p class="closing-line">Personal information should never become the price of using software.</p>
+</article>
+<article class="statement-card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M16 8l-3 5-5 3 3-5z"/></svg><h3>Independence with Purpose</h3>
+<p>Independent development provides the freedom to make decisions based on product quality and user benefit rather than advertising revenue, engagement metrics or commercial pressure.</p>
+<p>Rekluz Labs embraces that freedom as both an opportunity and a responsibility.</p>
+<p>Every application begins with a purpose. Features are introduced because they contribute something meaningful, not simply because they follow a trend or create another opportunity for monetization.</p>
+</article>
+<article class="statement-card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 5-10 5L2 8z M2 12l10 5 10-5 M2 16l10 5 10-5"/></svg><h3>Engineering Integrity</h3>
+<p>Good software is more than an attractive interface. It is the result of thoughtful architecture, careful implementation, practical testing and continuous refinement.</p>
+<p>Rekluz Labs strives to balance innovation with reliability, performance with accessibility, and functionality with simplicity.</p>
+<p>Modern development tools, emerging technologies and artificial intelligence are embraced where they offer genuine benefits. Their use does not replace the responsibility to evaluate, test and maintain the software delivered to users.</p>
+<p class="closing-line">Technology evolves. The responsibility for quality remains constant.</p>
+</article>
+<article class="statement-card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21S2 15 2 8a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 7-10 13-10 13z"/></svg><h3>Respect for the User</h3>
+<p>Software should earn attention through usefulness and enjoyment, not demand it through manipulation.</p>
+<p>Rekluz Labs rejects intrusive advertising, behavioural tracking, deceptive monetization and deliberately restrictive design.</p>
+<p>Applications are intended to be experienced on the user’s terms, without unnecessary interruptions, artificial limitations or pressure to purchase additional functionality.</p>
+<p class="closing-line">The relationship between software and its users should be built on trust, transparency and mutual respect.</p>
+</article>
+<article class="statement-card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M12 6v6l4 2"/></svg><h3>A Commitment to Longevity</h3>
+<p>A release is not the conclusion of development. It is the beginning of an ongoing responsibility.</p>
+<p>Applications should evolve thoughtfully as technology changes, new possibilities emerge and user needs become better understood.</p>
+<p>Maintainability, compatibility, efficiency and reliability are considered throughout the development process, with the aim of creating software that remains useful beyond its initial release.</p>
+</article>
+<article class="statement-card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6 M10 22h4 M8 15a7 7 0 1 1 8 0l-1 3H9z"/></svg><h3>Innovation with Responsibility</h3>
+<p>Innovation is most valuable when it solves real problems or creates meaningful experiences.</p>
+<p>Rekluz Labs explores emerging technologies with curiosity, while recognizing that novelty alone does not justify complexity.</p>
+<p>New capabilities should strengthen the user experience without introducing unnecessary dependencies, compromising privacy or diminishing reliability.</p>
+<p class="closing-line">Progress should be purposeful.</p>
+</article>
+</div></div></section>
+<section class="statement-section" id="commitment"><div class="container"><div class="section-head"><span class="eyebrow">Our commitment</span><h2>Standards that endure.</h2></div><ul class="statement-commitments">
+<li><strong>Privacy</strong>As a foundation.</li><li><strong>Quality</strong>As a continuous pursuit.</li><li><strong>Transparency</strong>As a responsibility.</li><li><strong>Accessibility</strong>As a design consideration.</li><li><strong>Independence</strong>As a creative freedom.</li><li><strong>User trust</strong>As an enduring priority.</li>
+</ul></div></section>
+<section class="statement-quote" aria-label="Closing statement"><span class="eyebrow">The Rekluz Labs Philosophy</span><blockquote>“The value of software is measured by what it gives to people, not what it takes from them.”</blockquote><p><strong>Rekluz Labs</strong></p><p>Independent by choice. Purposeful by design.</p><div class="statement-actions"><a class="btn btn-primary" href="index.html#apps">Explore Our Apps</a><a class="btn btn-ghost" href="mailto:rekluzlabs@gmail.com">Get in Touch</a></div></section>
+</main>
+<footer><div class="container"><div class="footer-grid"><div><div class="footer-brand"><img src="assets/images/mark-transparent.png" alt="" />Rekluz Labs</div><p class="footer-tagline">Independent software. Purposeful design. British Columbia, Canada.</p></div><div class="footer-col"><h5>Studio</h5><ul><li><a href="index.html">Home</a></li><li><a href="index.html#apps">Applications</a></li><li><a href="https://github.com/RekluzLabs" target="_blank" rel="noopener">GitHub</a></li></ul></div><div class="footer-col"><h5>Trust &amp; Contact</h5><ul><li><a href="index.html#trust">Policies</a></li><li><a href="makorevive/terms_of_use.html">MakoRevive Terms</a></li><li><a href="AkachansAdventures/privacy-policy.html">Akachan's Privacy Policy</a></li><li><a href="mailto:rekluzlabs@gmail.com">Contact</a></li></ul></div></div><div class="footer-bottom"><span>© 2026 Rekluz Labs. Vancouver, BC.</span><span>Independent by choice. Purposeful by design.</span></div></div></footer>
 <script src="assets/js/main.js"></script>
 </body>
 </html>
