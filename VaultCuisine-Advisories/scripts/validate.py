@@ -102,10 +102,25 @@ def validate(document, kind, previous=None, now=None):
             new = current.get(old["modelId"])
             if not new or date(new["verifiedOn"]) < date(old["verifiedOn"]):
                 raise ValueError("missing or older prior evidence")
-            a, b = copy.deepcopy(old), copy.deepcopy(new)
-            for v in (a, b):
-                for key in ("verifiedOn", "evidence", "correction"):
-                    v.pop(key, None)
-            if a != b and not new.get("correction") and new["verifiedOn"] == old["verifiedOn"]:
-                raise ValueError("same-date material change")
+            if kind == "LIFECYCLE":
+                a, b = copy.deepcopy(old), copy.deepcopy(new)
+                for v in (a, b):
+                    for key in ("verifiedOn", "evidence", "correction"):
+                        v.pop(key, None)
+                    for key in ("facts", "redirectTargets", "replacements"):
+                        if key in v:
+                            v[key] = sorted(v[key])
+                old_facts = set(old["facts"])
+                new_facts = set(new["facts"])
+                if (a != b and not new.get("correction") and
+                        not (date(new["verifiedOn"]) > date(old["verifiedOn"]) and
+                             new_facts >= old_facts)):
+                    raise ValueError("unauthorized lifecycle evidence removal or replacement")
+            else:
+                a, b = copy.deepcopy(old), copy.deepcopy(new)
+                for v in (a, b):
+                    for key in ("verifiedOn", "evidence", "correction"):
+                        v.pop(key, None)
+                if a != b and not new.get("correction") and new["verifiedOn"] == old["verifiedOn"]:
+                    raise ValueError("same-date material change")
     return True

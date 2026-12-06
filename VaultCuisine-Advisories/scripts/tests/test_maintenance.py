@@ -21,7 +21,7 @@ from validate import validate
 FIX = Path(__file__).parent / "fixtures"
 DOCS = {name: (FIX / f"{name}.md").read_text(encoding="utf-8") for name in ("models", "pricing", "deprecations", "changelog")}
 DOCS["migration"] = "# Migration\n" + "GenerateContent remains available. " * 10
-NOW = dt.datetime(2026, 11, 27, 12, tzinfo=dt.timezone.utc)
+NOW = dt.datetime(2026, 12, 6, 21, tzinfo=dt.timezone.utc)
 TEMP_ROOT = Path(os.environ.get("RUNNER_TEMP", "D:/codex-cache/work/vaultcuisine-stage8d4" if os.name == "nt" else "/tmp"))
 TEMP_ROOT.mkdir(parents=True, exist_ok=True)
 
@@ -90,10 +90,52 @@ class ExtractionTests(unittest.TestCase):
         sample = (FIX / "current-changelog.md").read_text(encoding="utf-8")
         self.assertEqual(api_notices(sample), [])
 
+    def test_optional_interactions_mid_conversation_feature_is_not_breaking(self):
+        sample = "# Release notes\n## December 3, 2026\n* **Mid-conversation system instructions (Public Preview)**: The Interactions API now supports `system_input` steps (`v1beta`). Send new system instructions or update function tools (`added_tools` and `removed_tools`) mid-conversation without invalidating the prompt cache.\n"
+        self.assertEqual(api_notices(sample), [])
+
+    def test_genuine_generate_content_migration_remains_a_warning(self):
+        sample = "# Release notes\n## December 4, 2026\n* The generateContent API will stop working and must migrate to the Interactions API by January 15, 2027.\n"
+        notices = api_notices(sample)
+        self.assertEqual(len(notices), 1)
+        self.assertEqual(notices[0]["deadline"], "2027-01-15")
+
+    def test_model_list_removal_remains_a_warning(self):
+        sample = "# Release notes\n## December 4, 2026\n* The models.list v1beta Model List API endpoint is removed effective January 15, 2027.\n"
+        notices = api_notices(sample)
+        self.assertEqual(len(notices), 1)
+        self.assertEqual(notices[0]["deadline"], "2027-01-15")
+
     def test_previously_verified_lifecycle_announcement_is_quiet(self):
         note = "# Release notes\n## November 19, 2026\n* `gemini-2.5-flash` deprecated and redirects to `gemini-3.5-flash-lite`.\n"
         known = {"gemini-2.5-flash": {"verifiedOn": "2026-11-23"}}
         self.assertEqual(lifecycle_notices(note, known, {"gemini-2.5-flash"}, NOW.date()), [])
+
+    def test_december_first_changelog_subjects_exclude_targets_replacements_and_unaffected(self):
+        note = (FIX / "december-1-lifecycle-changelog.md").read_text(encoding="utf-8")
+        known = {row["modelId"]: row for row in json.loads(
+            (FIX / "published-lifecycle-revision-3.json").read_text(encoding="utf-8"))["records"]}
+        findings = lifecycle_notices(note, known, set(known), dt.date(2026, 12, 6))
+        self.assertEqual(findings, [])
+        changed = dict(known)
+        changed["gemini-2.5-pro"] = {**known["gemini-2.5-pro"], "redirectTargets": ["gemini-other"]}
+        findings = lifecycle_notices(note, changed, set(changed), dt.date(2026, 12, 6))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("gemini-2.5-pro", findings[0])
+        for excluded in ("gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"):
+            self.assertNotIn(excluded, " ".join(findings))
+
+    def test_ambiguous_multi_model_lifecycle_announcement_fails_closed(self):
+        note = "# Release notes\n## December 1, 2026\n* `gemini-2.5-pro` and `gemini-2.5-flash` routing changed; use `gemini-3.8-flash`.\n"
+        findings = lifecycle_notices(note, {}, {"gemini-2.5-pro", "gemini-2.5-flash"}, dt.date(2026, 12, 6))
+        self.assertTrue(findings)
+        self.assertIn("ambiguous", findings[0])
+
+    def test_lifecycle_table_requires_explicit_active_evidence(self):
+        future = """{% table %}* Model\n* Release date\n* Shutdown date\n* Recommended replacement\n---\n* `gemini-2.5-flash`\n* June 17, 2025\n* December 1, 2026\n* `gemini-3.5-flash-lite` (effective December 1, 2026, requests automatically route to `gemini-3.5-flash-lite`)\n{% /table %}"""
+        active = future.replace("* December 1, 2026\n", "* N/A\n").replace("effective December 1, 2026, requests automatically route", "requests now automatically route")
+        self.assertEqual(lifecycle(future)["gemini-2.5-flash"]["kind"], "ANNOUNCED_REDIRECTION")
+        self.assertEqual(lifecycle(active)["gemini-2.5-flash"]["kind"], "ACTIVE_REDIRECTION")
 
     def test_existing_api_issue_is_not_recreated(self):
         notices = {"api": api_notices(DOCS["changelog"]), "review": [], "failures": []}
@@ -127,6 +169,103 @@ class ExtractionTests(unittest.TestCase):
                 notify(path, "synthetic-token")
                 self.assertEqual(mocked.call_count, 1)
 
+    def test_open_bot_review_issue_updates_when_summary_changes(self):
+        notices = {"failures": [], "coverage": [], "review": ["Route target changed to gemini-new"], "api": []}
+        title, body = issue_plan(notices)[0]
+        with tempfile.TemporaryDirectory(dir=TEMP_ROOT) as directory:
+            path = Path(directory) / "notices.json"
+            path.write_text(json.dumps(notices), encoding="utf-8")
+            old = {"title": title, "body": "- Route target remains gemini-old",
+                   "state": "open", "user": {"login": "github-actions[bot]"},
+                   "url": "https://api.github.com/issues/1"}
+            calls = []
+            def mocked_api(method, url, token, payload=None):
+                calls.append((method, url, payload))
+                return [old] if method == "GET" else {"ok": True}
+            with patch("notify.api", side_effect=mocked_api):
+                notify(path, "synthetic-token")
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(calls[1], ("PATCH", old["url"], {"body": body}))
+
+    def test_closed_unchanged_bot_finding_is_not_recreated_or_reopened(self):
+        notices = {"failures": [], "coverage": [], "review": ["New exact material correction"], "api": []}
+        title, body = issue_plan(notices)[0]
+        with tempfile.TemporaryDirectory(dir=TEMP_ROOT) as directory:
+            path = Path(directory) / "notices.json"
+            path.write_text(json.dumps(notices), encoding="utf-8")
+            old = {"title": title, "body": body, "state": "closed",
+                   "user": {"login": "github-actions[bot]"}, "url": "https://api.github.com/issues/1"}
+            with patch("notify.api", return_value=[old]) as mocked:
+                notify(path, "synthetic-token")
+                self.assertEqual(mocked.call_count, 1)
+
+    def test_closed_bot_finding_reopens_when_material_evidence_changes(self):
+        notices = {"failures": [], "coverage": [], "review": ["Route target changed to gemini-new"], "api": []}
+        title, body = issue_plan(notices)[0]
+        with tempfile.TemporaryDirectory(dir=TEMP_ROOT) as directory:
+            path = Path(directory) / "notices.json"
+            path.write_text(json.dumps(notices), encoding="utf-8")
+            old = {"title": title, "body": "- Route target remains gemini-old",
+                   "state": "closed", "user": {"login": "github-actions[bot]"},
+                   "url": "https://api.github.com/issues/1"}
+            calls = []
+            def mocked_api(method, url, token, payload=None):
+                calls.append((method, url, payload))
+                return [old] if method == "GET" else {"ok": True}
+            with patch("notify.api", side_effect=mocked_api):
+                notify(path, "synthetic-token")
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(calls[1], ("PATCH", old["url"], {"state": "open", "body": body}))
+
+    def test_closed_api_finding_reopens_for_changed_excerpt(self):
+        old_notice = {"date": "December 3, 2026", "summary": "GenerateContent removal was confirmed."}
+        notices = {"failures": [], "coverage": [], "review": [],
+                   "api": [old_notice]}
+        title, body = issue_plan(notices)[0]
+        with tempfile.TemporaryDirectory(dir=TEMP_ROOT) as directory:
+            path = Path(directory) / "notices.json"
+            path.write_text(json.dumps(notices), encoding="utf-8")
+            old = {"title": title, "body": body.replace("was confirmed", "was only previewed"),
+                   "state": "closed", "user": {"login": "github-actions[bot]"},
+                   "url": "https://api.github.com/issues/2"}
+            calls = []
+            def mocked_api(method, url, token, payload=None):
+                calls.append((method, url, payload))
+                return [old] if method == "GET" else {"ok": True}
+            with patch("notify.api", side_effect=mocked_api):
+                notify(path, "synthetic-token")
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(calls[1][0], "PATCH")
+            self.assertEqual(calls[1][2]["state"], "open")
+
+    def test_manual_closed_issue_is_never_reopened_or_recreated(self):
+        notices = {"failures": [], "coverage": [], "review": ["Material manual review"], "api": []}
+        title, body = issue_plan(notices)[0]
+        with tempfile.TemporaryDirectory(dir=TEMP_ROOT) as directory:
+            path = Path(directory) / "notices.json"
+            path.write_text(json.dumps(notices), encoding="utf-8")
+            old = {"title": title, "body": "- Old manual summary",
+                   "state": "closed", "user": {"login": "repository-owner"},
+                   "url": "https://api.github.com/issues/3"}
+            with patch("notify.api", return_value=[old]) as mocked:
+                notify(path, "synthetic-token")
+                self.assertEqual(mocked.call_count, 1)
+
+    def test_open_and_closed_duplicates_prevent_duplicate_notifications(self):
+        notices = {"failures": [], "coverage": [], "review": ["New exact material correction"], "api": []}
+        title, body = issue_plan(notices)[0]
+        with tempfile.TemporaryDirectory(dir=TEMP_ROOT) as directory:
+            path = Path(directory) / "notices.json"
+            path.write_text(json.dumps(notices), encoding="utf-8")
+            open_old = {"title": title, "body": body, "state": "open",
+                        "user": {"login": "github-actions[bot]"}, "url": "https://api.github.com/issues/4"}
+            closed_old = {"title": title, "body": "- changed",
+                          "state": "closed", "user": {"login": "github-actions[bot]"},
+                          "url": "https://api.github.com/issues/5"}
+            with patch("notify.api", return_value=[open_old, closed_old]) as mocked:
+                notify(path, "synthetic-token")
+                self.assertEqual(mocked.call_count, 1)
+
     def test_approved_sources(self):
         self.assertTrue(approved("https://aistudio.google.com/docs/pricing.md"))
         self.assertFalse(approved("http://aistudio.google.com/docs/pricing.md"))
@@ -149,6 +288,7 @@ class ExtractionTests(unittest.TestCase):
 class ValidationTests(unittest.TestCase):
     def setUp(self):
         self.docs = {kind: json.loads((ROOT / f"gemini-{kind.lower()}.json").read_text(encoding="utf-8")) for kind in ("LIFECYCLE", "COMPATIBILITY", "PRICING")}
+        self.docs["LIFECYCLE"] = json.loads((FIX / "published-lifecycle-revision-2.json").read_text(encoding="utf-8"))
 
     def test_current_production_documents(self):
         for kind, doc in self.docs.items():
@@ -198,6 +338,33 @@ class ValidationTests(unittest.TestCase):
             validate(next_doc, "PRICING", previous=old, now=NOW)
         next_doc["records"][0]["correction"] = True
         self.assertTrue(validate(next_doc, "PRICING", previous=old, now=NOW))
+
+    def test_ga3_lifecycle_b1_and_b2_candidates_preserve_prior_evidence(self):
+        old = self.docs["LIFECYCLE"]
+        for name in ("b1", "b2"):
+            candidate = json.loads((FIX / f"gemini-lifecycle.candidate-{name}.json").read_text(encoding="utf-8"))
+            self.assertTrue(validate(candidate, "LIFECYCLE", previous=old,
+                                     now=dt.datetime(2026, 12, 6, 21, tzinfo=dt.timezone.utc)))
+
+    def test_ga3_rejected_original_candidate_requires_correction_for_fact_transition(self):
+        old = copy.deepcopy(self.docs["LIFECYCLE"])
+        candidate = json.loads((FIX / "gemini-lifecycle.candidate.json").read_text(encoding="utf-8"))
+        with self.assertRaises(ValueError):
+            validate(candidate, "LIFECYCLE", previous=old,
+                     now=dt.datetime(2026, 12, 6, 21, tzinfo=dt.timezone.utc))
+
+    def test_uncited_access_restricted_removal_is_rejected(self):
+        old = copy.deepcopy(self.docs["LIFECYCLE"])
+        candidate = copy.deepcopy(old)
+        candidate["revision"] += 1
+        candidate["publishedAt"] = "2026-11-28T12:00:00Z"
+        row = next(r for r in candidate["records"] if "ACCESS_RESTRICTED" in r["facts"])
+        row["facts"].remove("ACCESS_RESTRICTED")
+        row.pop("restriction", None)
+        row["verifiedOn"] = "2026-11-28"
+        with self.assertRaises(ValueError):
+            validate(candidate, "LIFECYCLE", previous=old,
+                     now=dt.datetime(2026, 11, 28, 13, tzinfo=dt.timezone.utc))
 
     def test_no_unnecessary_pricing_revision(self):
         old = self.docs["PRICING"]

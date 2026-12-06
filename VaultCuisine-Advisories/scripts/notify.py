@@ -53,21 +53,29 @@ def notify(path, token):
         existing += [x for x in batch if "pull_request" not in x]
         if len(batch) < 100:
             break
-    by_title = {x["title"]: x for x in existing}
+    by_title = {}
+    for issue in existing:
+        by_title.setdefault(issue["title"], []).append(issue)
     failure_title = "VaultCuisine advisory failures require attention"
     for title, body in issue_plan(notices):
         if title == failure_title:
-            old = by_title.get(title)
-            previous = re.search(r"Occurrences in current failure streak: (\d+)", old.get("body") or "") if old and old["state"] == "open" else None
+            matches = by_title.get(title, [])
+            old_open = next((x for x in matches if x["state"] == "open"), None)
+            previous = re.search(r"Occurrences in current failure streak: (\d+)", old_open.get("body") or "") if old_open else None
             count = int(previous.group(1)) + 1 if previous else 1
             body += f"\nOccurrences in current failure streak: {count}\n"
-        if title in by_title:
-            old = by_title[title]
-            if old["state"] == "open" and old.get("user", {}).get("login") == "github-actions[bot]" and old["body"] != body and title.endswith("require attention"):
-                api("PATCH", old["url"], token, {"body": body})
+        matches = by_title.get(title, [])
+        bot_open = next((x for x in matches if x["state"] == "open" and x.get("user", {}).get("login") == "github-actions[bot]"), None)
+        bot_closed = next((x for x in matches if x["state"] == "closed" and x.get("user", {}).get("login") == "github-actions[bot]"), None)
+        if bot_open:
+            if bot_open.get("body") != body:
+                api("PATCH", bot_open["url"], token, {"body": body})
                 if title == failure_title and count == 3:
-                    api("POST", old["url"] + "/comments", token, {"body": "Three consecutive advisory workflow or extraction failures; investigate the official source and workflow logs."})
-        else:
+                    api("POST", bot_open["url"] + "/comments", token, {"body": "Three consecutive advisory workflow or extraction failures; investigate the official source and workflow logs."})
+        elif bot_closed:
+            if bot_closed.get("body") != body:
+                api("PATCH", bot_closed["url"], token, {"state": "open", "body": body})
+        elif not matches:
             api("POST", BASE, token, {"title": title, "body": body})
 
 

@@ -185,15 +185,15 @@ def run(root, output, documents, publish=False, today=None):
                     review.append(f"Lifecycle {model}: documented no-shutdown status differs from established facts")
                 continue
             if "review" in item:
-                if item.get("kind") == "ACTIVE_REDIRECTION" and "REDIRECTION_ACTIVE" in old["facts"] and set(item["targets"]) == set(old.get("redirectTargets", [])):
+                if item.get("kind") == "ACTIVE_REDIRECTION" and "REDIRECTION_ACTIVE" in old["facts"] and set(item["targets"]) == set(old.get("redirectTargets", [])) and (not item.get("date") or item.get("date") == old.get("redirectOn")):
                     continue
                 try:
                     day = dt.datetime.strptime(item.get("date", ""), "%B %d, %Y").date().isoformat()
                 except ValueError:
                     day = None
-                if item.get("kind") == "ANNOUNCED_REDIRECTION" and "REDIRECTION_ANNOUNCED" in old["facts"] and day == old.get("redirectOn") and set(item["targets"]) == set(old.get("redirectTargets", [])):
+                if item.get("kind") == "ANNOUNCED_REDIRECTION" and "REDIRECTION_ANNOUNCED" in old["facts"] and day == old.get("redirectOn") and set(item["targets"]) == set(old.get("redirectTargets", [])) and ("access restricted" not in item["review"].lower() or "ACCESS_RESTRICTED" in old["facts"]):
                     continue
-                if item.get("kind") == "EARLIEST_SHUTDOWN" and day == old.get("shutdownOn"):
+                if item.get("kind") == "EARLIEST_SHUTDOWN" and day == old.get("shutdownOn") and (not item.get("targets") or set(item["targets"]) == set(old.get("replacements", []))):
                     continue
                 review.append(f"Lifecycle {model}: {item['review']}")
         proposed["LIFECYCLE"]["records"].sort(key=lambda row: row["modelId"])

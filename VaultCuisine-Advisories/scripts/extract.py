@@ -121,14 +121,19 @@ def lifecycle(markdown):
                 continue
             model, date, replacement = match.group(1), cells[2], cells[3]
             targets = sorted(set(re.findall(r"`(gemini-[a-z0-9][a-z0-9.-]{1,126})`", replacement)) - {model})
+            route_targets = sorted(set(re.findall(r"\bautomatically routes?\s+(?:API requests\s+)?to\s+\[?`(gemini-[a-z0-9][a-z0-9.-]{1,126})`", replacement, re.I)))
             if date == "No shutdown date announced":
                 item = {"facts": ["NO_SHUTDOWN_ANNOUNCED"]}
-            elif date == "N/A" and re.search(r"(?:automatically route|automatically routes)", replacement, re.I):
-                item = {"kind": "ACTIVE_REDIRECTION", "targets": targets,
+            elif date == "N/A" and re.search(r"automatically routes?", replacement, re.I) and re.search(r"\b(?:now|currently|is in effect|are in effect|no longer available|already routes)\b", replacement, re.I):
+                item = {"kind": "ACTIVE_REDIRECTION", "targets": route_targets,
                         "review": f"Review active provider redirection: {replacement}"}
             elif re.search(r"(?:automatically route|automatically routes)", replacement, re.I):
-                item = {"kind": "ANNOUNCED_REDIRECTION", "date": date, "targets": targets,
-                        "review": f"Review announced provider redirection on {date}: {replacement}"}
+                announced = re.search(r"(?:effective|starting|beginning)\s+([A-Z][a-z]+\s+\d{1,2},\s+\d{4})", replacement, re.I)
+                if not announced or date != announced.group(1) or not route_targets:
+                    item = {"review": f"Ambiguous lifecycle routing statement: {replacement}"}
+                else:
+                    item = {"kind": "ANNOUNCED_REDIRECTION", "date": date, "targets": route_targets,
+                            "review": f"Review announced provider redirection on {date}: {replacement}"}
             else:
                 item = {"kind": "EARLIEST_SHUTDOWN", "date": date, "targets": targets,
                         "review": f"Review earliest possible shutdown: {date}; replacement: {replacement}"}
@@ -155,18 +160,68 @@ def lifecycle_notices(markdown, known=None, eligible=None, today=None):
         if not 0 <= (today - announced).days <= 45:
             continue
         for line in re.split(r"\n\s*\*\s+", body):
-            if re.search(r"deprecat|retir|shutdown|redirec|correct|replac", line, re.I):
-                for model in sorted(set(ID.findall(line))):
-                    if model not in eligible and model not in known:
+            if not re.search(r"deprecat|retir|shutdown|redirec|rout|correct|replac", line, re.I):
+                continue
+            affected = set()
+            ids = list(dict.fromkeys(re.findall(r"`(gemini-[a-z0-9][a-z0-9.-]{1,126})`", line)))
+            excluded = set()
+            for model in ids:
+                for mention in re.finditer(re.escape(f"`{model}`"), line):
+                    window = line[max(0, mention.start()-120):min(len(line), mention.end()+120)]
+                    if re.search(r"\b(?:not deprecated|unaffected|not affected|remains available|not subject)\b", window, re.I):
+                        excluded.add(model)
+            # First model in an explicit named announcement is the subject;
+            # subsequent IDs are destinations/recommendations unless explicitly
+            # introduced as another affected model.
+            title_subject = re.search(r"\*\*[^*]*(?:deprecation|shutdown|automatic routing)[^*]*\*\*:\s*\[?`(gemini-[a-z0-9][a-z0-9.-]{1,126})`", line, re.I)
+            subject = title_subject or re.search(r"`(gemini-[a-z0-9][a-z0-9.-]{1,126})`[^\n]{0,80}\b(?:(?:is\s+)?deprecated|is shut down|will be shut down)", line, re.I)
+            if subject:
+                affected.add(next(group for group in subject.groups() if group))
+            else:
+                for model in ids:
+                    pos = line.find(f"`{model}`")
+                    prefix = line[max(0, pos-100):pos]
+                    if re.search(r"\b(?:deprecates|deprecation of|shuts down|retires)\s*$", prefix, re.I):
+                        affected.add(model)
+            affected -= excluded
+            if not affected and re.search(r"deprecat|retir|shutdown|redirec|rout|correct", line, re.I):
+                ids = (set(ids) - excluded) & (eligible | set(known))
+                if len(ids) == 1:
+                    affected = ids
+                elif ids and re.search(r"\b(?:affected models|models affected|the following models)\b", line, re.I):
+                    affected = ids - excluded
+                elif ids:
+                    found.append(f"{title}: ambiguous lifecycle announcement: {', '.join(sorted(ids))}")
+                    continue
+            for model in sorted(affected):
+                if model not in eligible and model not in known:
+                    continue
+                prior = known.get(model)
+                if prior and prior.get("verifiedOn", "") >= announced.isoformat():
+                    continue
+                # Matching B1 evidence can predate the release-note date when
+                # the same redirect fact/date/target/restriction is published.
+                effective = re.search(r"(?:effective|starting|beginning)\s+([A-Z][a-z]+\s+\d{1,2},\s+\d{4})", line, re.I)
+                route_targets = set(re.findall(r"\bautomatically routes?\s+(?:API requests\s+)?to\s+\[?`(gemini-[a-z0-9][a-z0-9.-]{1,126})`", line, re.I))
+                if not route_targets:
+                    route_targets = set(re.findall(r"\bredirects?\s+to\s+\[?`(gemini-[a-z0-9][a-z0-9.-]{1,126})`", line, re.I))
+                if prior and effective and route_targets:
+                    try:
+                        effective_day = dt.datetime.strptime(effective.group(1), "%B %d, %Y").date().isoformat()
+                    except ValueError:
+                        effective_day = None
+                    same_redirect = (effective_day == prior.get("redirectOn") and
+                        route_targets == set(prior.get("redirectTargets", [])) and
+                        bool(set(prior.get("facts", [])) & {"REDIRECTION_ANNOUNCED", "REDIRECTION_ACTIVE"}))
+                    if same_redirect:
                         continue
-                    prior = known.get(model)
-                    if prior and prior.get("verifiedOn", "") >= announced.isoformat():
-                        continue
-                    found.append(f"{title}: {model}: inspect official announcement/correction and exact deadline")
+                found.append(f"{title}: {model}: inspect official announcement/correction and exact deadline")
     return sorted(set(found))[:100]
 
 
-API_TERMS = re.compile(r"generateContent|models\.list|model.list|Model List API|authentication|API key|v1beta|structured output|response schema|image input|error response|API endpoint|API version", re.I)
+VAULT_API_TERMS = re.compile(r"generateContent|models\.list|model\.list|Model List API|authentication|API key|API endpoint|API version", re.I)
+INTERACTIONS_API_TERMS = re.compile(r"Interactions API|system_input|added_tools|removed_tools|defer_loading|tool retrieval|tool_search", re.I)
+OPTIONAL_FEATURE_TERMS = re.compile(r"\b(?:Preview|Public Preview)\b|tool retrieval|mid-conversation|defer_loading|tool_search|added_tools|removed_tools", re.I)
 BREAK_TERMS = re.compile(r"breaking|must migrate|must use|now requires|requires migration|no longer (?:supported|accepted)|will stop working|sunset|retir(?:e|ed|ement)|shut down|remov(?:e|ed|al)|deprecat|migration (?:required|deadline)", re.I)
 DEADLINE = re.compile(r"\b(?:by|on|effective|starting)\s+([A-Z][a-z]+ \d{1,2}, \d{4})", re.I)
 
@@ -184,7 +239,14 @@ def api_notices(markdown):
         age = (dt.datetime.now(dt.timezone.utc).date() - day).days
         for line in re.split(r"\n\s*\*\s+", body):
             short = " ".join(line.split())[:500]
-            if API_TERMS.search(short) and BREAK_TERMS.search(short):
+            interactions_only_feature = (
+                INTERACTIONS_API_TERMS.search(short) and
+                OPTIONAL_FEATURE_TERMS.search(short) and
+                not VAULT_API_TERMS.search(short)
+            )
+            if interactions_only_feature:
+                continue
+            if VAULT_API_TERMS.search(short) and BREAK_TERMS.search(short):
                 deadline = DEADLINE.search(short)
                 due = None
                 if deadline:

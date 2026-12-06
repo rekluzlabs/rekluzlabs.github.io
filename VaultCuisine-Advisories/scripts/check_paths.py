@@ -12,5 +12,6 @@ def check(paths):
 
 
 if __name__ == "__main__":
-    changed = subprocess.check_output(["git", "diff", "--name-only"], text=True).splitlines()
+    # Include both staged and unstaged tracked changes in the isolated rehearsal.
+    changed = subprocess.check_output(["git", "diff", "HEAD", "--name-only"], text=True).splitlines()
     check(changed)
