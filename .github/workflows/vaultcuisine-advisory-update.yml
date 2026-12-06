@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: '17 5 * * *'
   workflow_dispatch:
+    inputs:
+      rehearse_publication:
+        description: 'Validate publication in an isolated copy without committing or pushing'
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: vaultcuisine-advisory-maintenance
@@ -11,7 +17,7 @@ concurrency:
 
 jobs:
   monitor:
-    if: github.event_name == 'workflow_dispatch' || vars.VC_ADVISORY_SCHEDULE_ENABLED == 'true'
+    if: (github.event_name == 'workflow_dispatch' && inputs.rehearse_publication != true) || (github.event_name == 'schedule' && vars.VC_ADVISORY_SCHEDULE_ENABLED == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
@@ -43,8 +49,62 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 VaultCuisine-Advisories/scripts/notify.py
 
+  rehearsal:
+    if: github.event_name == 'workflow_dispatch' && inputs.rehearse_publication == true && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, Node.js 24
+        with:
+          persist-credentials: false
+      - name: Rehearse the publisher in an isolated working copy
+        id: prepare
+        env:
+          # Process-local gates exercise the real --publish path; repository variables are untouched.
+          VC_ADVISORY_PUBLISH: 'true'
+          VC_LIVE_SYNC_VERIFIED: 'true'
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d "$RUNNER_TEMP/vc-publisher-rehearsal.XXXXXX")"
+          mkdir "$work/repo"
+          cp -a "$GITHUB_WORKSPACE/." "$work/repo/"
+          echo "dir=$work" >> "$GITHUB_OUTPUT"
+          cd "$work/repo"
+          git remote remove origin
+          python3 VaultCuisine-Advisories/scripts/update.py --output "$work/report" --publish
+          git add -- VaultCuisine-Advisories/gemini-lifecycle.json VaultCuisine-Advisories/gemini-compatibility.json VaultCuisine-Advisories/gemini-pricing.json
+          python3 VaultCuisine-Advisories/scripts/check_paths.py
+          git diff --cached --check
+          git diff --cached --name-status > "$work/changed-paths.txt"
+          git diff --cached --binary > "$work/proposed.patch"
+          {
+            echo '## Publisher rehearsal (no publication)'
+            echo 'The real update.py --publish path and check_paths.py passed in an isolated copy.'
+            echo '### Exact paths that would be published'
+            if [ -s "$work/changed-paths.txt" ]; then
+              cat "$work/changed-paths.txt"
+            else
+              echo 'No advisory bytes would change.'
+            fi
+            echo '### Proposed patch'
+            echo '```diff'
+            cat "$work/proposed.patch"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Save rehearsal report and exact proposed patch
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, Node.js 24
+        with:
+          name: vaultcuisine-advisory-publisher-rehearsal
+          path: |
+            ${{ steps.prepare.outputs.dir }}/report/
+            ${{ steps.prepare.outputs.dir }}/changed-paths.txt
+            ${{ steps.prepare.outputs.dir }}/proposed.patch
+          retention-days: 14
+
   publish:
-    if: github.ref == 'refs/heads/main' && vars.VC_ADVISORY_PUBLISH == 'true' && vars.VC_LIVE_SYNC_VERIFIED == 'true'
+    if: github.ref == 'refs/heads/main' && vars.VC_ADVISORY_PUBLISH == 'true' && vars.VC_LIVE_SYNC_VERIFIED == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.rehearse_publication == true)
     needs: monitor
     runs-on: ubuntu-24.04
     timeout-minutes: 12
