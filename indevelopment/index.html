@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Apps in Development | Rekluz Labs</title>
-<meta name="description" content="A look at what Rekluz Labs is currently building: Reminera, an offline-first family memory app." />
+<meta name="description" content="A look at what Rekluz Labs is currently building: Reminera, an offline-first family memory app, and Komorebi Streets, a peaceful pixel-art walk through Tokyo." />
 <meta property="og:title" content="Apps in Development | Rekluz Labs" />
 <meta property="og:description" content="Privacy by architecture, not by policy. Here's what's currently in the workshop." />
 <meta property="og:type" content="website" />
@@ -43,6 +43,13 @@
     background: rgba(96, 165, 250, 0.1);
     border-color: rgba(96, 165, 250, 0.3);
     color: #60a5fa;
+  }
+
+  /* "Playable demo" badge — uses the studio accent so it reads as "try it now" */
+  .product-status.is-demo {
+    background: rgba(201, 162, 39, 0.1);
+    border-color: rgba(201, 162, 39, 0.35);
+    color: var(--accent, #c9a227);
   }
 
   /* Horizontal scroll strip for multiple screenshots per app */
@@ -135,7 +142,7 @@
     <div>
       <span class="eyebrow">Independent Android Software Studio</span>
       <h1>In the <span class="accent">workshop</span> right now.</h1>
-      <p class="hero-lede">One application is currently under active development. It follows the same rules as everything else Rekluz Labs ships: offline-first where possible, no accounts, no ads, and no data leaving the device without your say-so.</p>
+      <p class="hero-lede">Two projects are currently under active development. They follow the same rules as everything else Rekluz Labs ships: offline-first where possible, no accounts, no ads, and no data leaving the device without your say-so.</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="../#apps">
           See Shipped Apps
@@ -177,6 +184,25 @@
         </div>
       </article>
 
+      <article class="product-card" id="komorebi-streets">
+        <div class="product-top">
+          <div>
+            <span class="product-kicker">Experience</span>
+          </div>
+          <a class="product-status is-demo" href="https://rekluzlabs.github.io/komorebi_streets/index.html" target="_blank" rel="noopener">Playable Demo</a>
+        </div>
+        <h3>Komorebi Streets</h3>
+        <p>A peaceful, pixel-art walk through the streets of Tokyo. This is a very early demo built in Godot. It features a street walking tour, starting in Asakusa near Kaminarimon. An early web demo is live while the Android version takes shape.</p>
+        <a class="product-link" href="https://rekluzlabs.github.io/komorebi_streets/index.html" target="_blank" rel="noopener">
+          Try the Web Demo
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+        <div class="screenshot-strip">
+          <!-- Swap these placeholders for real images, e.g. <img src="komorebi_1.jpg" alt="Komorebi Streets screenshot 1" loading="lazy" /> -->
+          <div class="product-card-placeholder">Screenshots coming soon</div>
+        </div>
+      </article>
+
     </div>
   </div>
 </section>
@@ -184,7 +210,7 @@
 <section class="section cta reveal" id="contact">
   <div class="container">
     <h2>Building in<br />the open.</h2>
-    <p>Reminera is developed solo, with progress and technical decisions tracked publicly on GitHub as they happen.</p>
+    <p>Everything here is developed solo, with progress and technical decisions shared publicly as they happen.</p>
     <div class="hero-actions">
       <a class="btn btn-primary" href="mailto:rekluzlabs@gmail.com">Get in Touch</a>
       <a class="btn btn-ghost" href="https://github.com/RekluzLabs" target="_blank" rel="noopener">View on GitHub</a>
@@ -206,6 +232,7 @@
         <h5>In Development</h5>
         <ul>
           <li><a href="https://github.com/rekluzlabs/Reminera" target="_blank" rel="noopener">Reminera</a></li>
+          <li><a href="https://rekluzlabs.github.io/komorebi_streets/index.html" target="_blank" rel="noopener">Komorebi Streets (Demo)</a></li>
         </ul>
       </div>
       <div class="footer-col">
