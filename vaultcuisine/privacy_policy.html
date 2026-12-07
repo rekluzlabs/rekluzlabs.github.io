@@ -65,7 +65,7 @@
 <main>
 
 <h1>VaultCuisine Privacy Policy</h1>
-<p class="meta">Last updated: November 7, 2026</p>
+<p class="meta">Last updated: December 7, 2026</p>
 
 <p>VaultCuisine does not collect, store, or sell your personal data. RekluzLabs ("we", "us") built the app to work on your device, with no accounts, no ads, no analytics, and no tracking.</p>
 
@@ -75,13 +75,14 @@
   <li>Your recipes, photos, and shopping lists stay on your device. We run no server and cannot see them.</li>
   <li>There is no sign-up, login, or account of any kind.</li>
   <li>Text recognition runs on your device.</li>
-  <li>If you choose to use the optional AI structuring feature, the app sends your recipe content to Google's Gemini API using your own API key. This is the only time data leaves your device.</li>
+  <li>The app can make two kinds of network requests: (1) if you choose to use the optional AI structuring feature, it sends your recipe content to Google's Gemini API using your own API key; and (2) if online model advisory updates are enabled, which is the default on a fresh install, it fetches a small public JSON file from GitHub. Advisory requests need no Gemini key and never include your recipes, photos, or API keys.</li>
+  <li>You can turn advisory updates off in the app's settings.</li>
   <li>The app contains no advertising, analytics, or crash-reporting services.</li>
 </ul>
 </div>
 
 <h2 id="collect">Information we collect</h2>
-<p>We collect nothing. We operate no backend, so we have no way to receive, view, or store your information.</p>
+<p>We collect nothing. We operate no backend that receives data from the app, so we have no way to receive, view, or store your information. (Advisory update requests go to GitHub, not to us; see <a href="#advisories">Model advisory updates</a> below.)</p>
 <p>The app saves the following on your device only, in its private app storage:</p>
 <ul>
   <li>Recipes you scan or enter, including titles, ingredients, instructions, and notes</li>
@@ -112,7 +113,17 @@
   <li>Your API key is stored on your device and is sent only to Google as part of those requests.</li>
   <li>Error messages shown in the app are sanitized so that your key and content are not exposed in them.</li>
 </ul>
-<p>If you do not add a key, nothing is sent anywhere and the app works with on-device recognition and manual editing.</p>
+<p>If you do not add a key, the app sends no recipe content anywhere and works with on-device recognition and manual editing. Without a key, the only network requests the app can make are the optional advisory update requests described below.</p>
+
+<h2 id="advisories">Model advisory updates</h2>
+<p>VaultCuisine can check online for advisory information about Gemini models. This is turned on by default on a fresh install, and it does not require a Gemini key.</p>
+<ul>
+  <li><strong>What the app does:</strong> the app requests a small, public JSON file hosted on GitHub. It may send a conditional request using an ETag, so the file is downloaded only if it has changed since the last check.</li>
+  <li><strong>What may be visible:</strong> like any web request, this can expose to the server your device's IP address, the file requested, the time of the request, and ordinary connection metadata, including the ETag used for the conditional request.</li>
+  <li><strong>What is not sent:</strong> advisory requests do not include your recipes, photos, or API keys.</li>
+  <li><strong>Your control:</strong> you can turn advisory updates off in the app's settings. When they are off, the app makes no advisory requests.</li>
+  <li><strong>Who handles the request data:</strong> the file is hosted by GitHub, which handles request data under its own terms and policies, including the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub General Privacy Statement</a>. We do not operate a server that receives these requests and we do not collect this data.</li>
+</ul>
 
 <h2 id="third-parties">Third parties</h2>
 <p>We do not sell, rent, or share your data, because we do not have it. The only third parties involved are:</p>
@@ -120,6 +131,7 @@
   <li><strong>Google Play:</strong> if you install the app through Google Play, Google may collect install and device information under its own privacy policy. We do not receive personal information from this.</li>
   <li><strong>Google ML Kit:</strong> runs on your device for text recognition, as described above.</li>
   <li><strong>Google Gemini API:</strong> used only if you add your own key, as described above.</li>
+  <li><strong>GitHub:</strong> hosts the public advisory JSON file and receives advisory requests while advisory updates are enabled, as described above.</li>
 </ul>
 <p>The app includes no ad networks, analytics tools, or crash-reporting services.</p>
 
@@ -131,7 +143,7 @@
 <p>VaultCuisine does not knowingly collect personal information from anyone, including children under 13. The app has no accounts and no data collection.</p>
 
 <h2 id="security">Security</h2>
-<p>Your data is kept in the app's private storage on your device. The only network traffic the app makes is the optional request to Google's Gemini API, which is sent over an encrypted (HTTPS) connection. Please protect your device with a screen lock, and keep your API key private.</p>
+<p>Your data is kept in the app's private storage on your device. The app's network requests are the optional request to Google's Gemini API and the advisory update request to GitHub (unless you turn it off), both sent over an encrypted (HTTPS) connection. Please protect your device with a screen lock, and keep your API key private.</p>
 
 <h2 id="changes">Changes to this policy</h2>
 <p>If this policy changes, we will update the date at the top of this page. Material changes will also be noted in the app's release notes.</p>
