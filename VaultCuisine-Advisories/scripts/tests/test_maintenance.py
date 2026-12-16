@@ -36,6 +36,176 @@ class ExtractionTests(unittest.TestCase):
         self.assertEqual(roster(sample), {"gemini-4-neon", "gemini-4-hydrogen", "gemini-3.6-flash"})
         self.assertNotIn("gemini-4-incidental", roster(sample))
 
+    def test_raw_html_model_table_extracts_endpoint_column_by_header(self):
+        sample = """# Models
+<table>
+<thead>
+<tr>
+<th>
+
+Model
+
+</th>
+<th>
+
+Endpoint
+
+</th>
+<th>
+
+Notes
+
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>
+
+[Gemini 4 Carbon](/docs/models/gemini-4-carbon-link)
+
+</th>
+<th>
+
+`gemini-4-carbon`
+
+</th>
+<th>
+
+Description mentions `gemini-4-notes-decoy`.
+
+</th>
+</tr>
+<tr>
+<td>
+
+[Gemini 4 Neon](/docs/models/gemini-4-neon)
+
+</td>
+<td>
+
+`gemini-4-neon`
+
+</td>
+<td>
+
+See [link](/docs/models/gemini-4-link-decoy).
+
+</td>
+</tr>
+</tbody>
+</table>
+Prose mentions `gemini-4-prose-decoy`.
+"""
+        self.assertEqual(roster(sample), {"gemini-4-carbon", "gemini-4-neon"})
+
+    def test_raw_html_model_table_supports_multiple_endpoints_per_cell(self):
+        sample = """## All Gemini 3 models
+<table>
+<thead>
+<tr>
+<th>
+
+Model
+
+</th>
+<th>
+
+Description
+
+</th>
+<th>
+
+Endpoint
+
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+
+[Gemini 3.5 Transcribe](/docs/models/gemini-3.5-transcribe)
+
+</td>
+<td>
+
+Legacy transcription model.
+
+</td>
+<td>
+
+`gemini-3.5-transcribe`
+`gemini-3.5-transcribe-live`
+
+</td>
+</tr>
+<tr>
+<td>
+
+[Gemini Omni Flash](/docs/models/gemini-omni-flash)
+
+</td>
+<td>
+
+Omni model.
+
+</td>
+<td>
+
+`gemini-omni-1.2-flash`
+
+</td>
+</tr>
+</tbody>
+</table>
+"""
+        self.assertEqual(roster(sample), {
+            "gemini-3.5-transcribe", "gemini-3.5-transcribe-live", "gemini-omni-1.2-flash"})
+
+    def test_model_code_cards_support_current_markdown_list_spacing(self):
+        sample = """# Models
+## Gemini 4
+*   *Model code* **gemini-4-carbon**
+*   *Model code* **gemini-4-neon**
+*   *Model code*
+    **gemini-4-hydrogen**
+Prose mentions `gemini-4-prose-decoy`.
+"""
+        self.assertEqual(roster(sample), {"gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen"})
+
+    def test_raw_html_model_table_without_required_endpoint_column_is_ignored(self):
+        sample = """<table>
+<thead><tr><th>Model</th><th>Description</th></tr></thead>
+<tbody><tr><td>
+
+[Gemini 4 Carbon](/docs/models/gemini-4-carbon)
+
+</td><td>
+
+`gemini-4-description-decoy`
+
+</td></tr></tbody>
+</table>
+<table>
+<thead><tr><th>Model</th><th>Endpoint</th><th>Endpoint</th></tr></thead>
+<tbody><tr><td>
+
+[Gemini 4 Neon](/docs/models/gemini-4-neon)
+
+</td><td>
+
+`gemini-4-neon`
+
+</td><td>
+
+`gemini-4-neon-other`
+
+</td></tr></tbody>
+</table>
+"""
+        self.assertEqual(roster(sample), set())
+
     def test_exact_model_capabilities(self):
         detail = (FIX / "model-detail.md").read_text(encoding="utf-8")
         self.assertEqual(detail_capabilities(detail, "gemini-4-hydrogen"),
@@ -78,6 +248,179 @@ class ExtractionTests(unittest.TestCase):
         self.assertIn("December 1, 2026", found["gemini-2.5-flash"]["review"])
         self.assertIn("automatically route", found["gemini-2.5-flash"]["review"])
         self.assertEqual(found["gemini-3.8-live"], {"facts": ["NO_SHUTDOWN_ANNOUNCED"]})
+
+    def test_raw_html_lifecycle_table_extracts_models_dates_and_replacements(self):
+        sample = """# Gemini deprecations
+<table>
+<thead>
+<tr>
+<th>
+
+Model
+
+</th>
+<th>
+
+Release date
+
+</th>
+<th>
+
+Shutdown date
+
+</th>
+<th>
+
+Recommended replacement
+
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>
+
+`gemini-4-neon`
+
+</th>
+<th>
+
+November 18, 2026
+
+</th>
+<th>
+
+No shutdown date announced
+
+</th>
+<th></th>
+</tr>
+<tr>
+<td>
+
+`gemini-4-argon`
+
+</td>
+<td>
+
+October 13, 2026
+
+</td>
+<td>
+
+December 15, 2026
+
+</td>
+<td>
+
+`gemini-4-carbon` (`gemini-4-argon` is deprecated and is no longer available in Google AI Studio. Effective December 15, 2026, API requests to `gemini-4-argon` from existing projects automatically route to `gemini-4-carbon`. New projects cannot call `gemini-4-argon`. Use `gemini-4-neon` for faster responses.)
+
+</td>
+</tr>
+<tr>
+<td>
+
+`gemini-2.5-pro-preview-03-25`
+
+</td>
+<td>
+
+March 3, 2025
+
+</td>
+<td>
+
+December 2, 2025
+
+</td>
+<td>
+
+`gemini-3.8-flash`
+
+</td>
+</tr>
+</tbody>
+</table>
+"""
+        found = lifecycle(sample)
+        self.assertEqual(found["gemini-4-neon"], {"facts": ["NO_SHUTDOWN_ANNOUNCED"]})
+        self.assertEqual(found["gemini-4-argon"]["kind"], "ANNOUNCED_REDIRECTION")
+        self.assertEqual(found["gemini-4-argon"]["date"], "December 15, 2026")
+        self.assertEqual(found["gemini-4-argon"]["targets"], ["gemini-4-carbon"])
+        self.assertEqual(found["gemini-2.5-pro-preview-03-25"]["kind"], "EARLIEST_SHUTDOWN")
+        self.assertEqual(found["gemini-2.5-pro-preview-03-25"]["date"], "December 2, 2025")
+        self.assertEqual(found["gemini-2.5-pro-preview-03-25"]["targets"], ["gemini-3.8-flash"])
+        self.assertIn("earliest possible shutdown", found["gemini-2.5-pro-preview-03-25"]["review"])
+
+    def test_raw_html_lifecycle_columns_are_matched_by_header_and_malformed_tables_skipped(self):
+        sample = """<table>
+<thead><tr><th>Recommended replacement</th><th>Model</th><th>Shutdown date</th><th>Release date</th></tr></thead>
+<tbody><tr><td></td><td>`gemini-4-neon`</td><td>No shutdown date announced</td><td>November 18, 2026</td></tr></tbody>
+</table>
+<table>
+<thead><tr><th>Model</th><th>Release date</th><th>Recommended replacement</th></tr></thead>
+<tbody><tr><td>`gemini-4-carbon`</td><td>November 10, 2026</td><td>`gemini-4-neon`</td></tr></tbody>
+</table>
+<table>
+<thead><tr><th>Model</th><th>Release date</th><th>Shutdown date</th></tr></thead>
+<tbody><tr><td>`gemini-4-hydrogen`</td><td>November 12, 2026</td><td>December 15, 2026</td></tr></tbody>
+</table>
+<table>
+<thead><tr><th>Model</th><th>Shutdown date</th><th>Shutdown date</th><th>Recommended replacement</th></tr></thead>
+<tbody><tr><td>`gemini-4-argon`</td><td>December 15, 2026</td><td>December 16, 2026</td><td>`gemini-4-carbon`</td></tr></tbody>
+</table>
+"""
+        self.assertEqual(lifecycle(sample), {"gemini-4-neon": {"facts": ["NO_SHUTDOWN_ANNOUNCED"]}})
+
+    def test_raw_html_lifecycle_incomplete_row_requires_review(self):
+        sample = """<table>
+<thead><tr><th>Model</th><th>Release date</th><th>Shutdown date</th><th>Recommended replacement</th></tr></thead>
+<tbody><tr><td>`gemini-4-carbon`</td><td>November 10, 2026</td></tr></tbody>
+</table>
+"""
+        self.assertEqual(lifecycle(sample)["gemini-4-carbon"], {"review": "incomplete lifecycle table row"})
+
+    def test_raw_html_lifecycle_ambiguous_routing_and_conflicting_shutdown_require_review(self):
+        sample = """<table>
+<thead><tr><th>Model</th><th>Release date</th><th>Shutdown date</th><th>Recommended replacement</th></tr></thead>
+<tbody>
+<tr><td>`gemini-2.5-flash`</td><td>June 17, 2025</td><td>N/A</td><td>`gemini-3.5-flash-lite` (requests automatically route to `gemini-3.5-flash-lite`)</td></tr>
+<tr><td>`gemini-4-carbon`</td><td>November 10, 2026</td><td>December 15, 2026</td><td>`gemini-4-neon` (effective December 1, 2026, API requests automatically route to `gemini-4-neon`)</td></tr>
+<tr><td>`gemini-4-hydrogen`</td><td>November 12, 2026</td><td>December 1, 2026</td><td>`gemini-4-neon`</td></tr>
+<tr><td>`gemini-4-hydrogen`</td><td>November 12, 2026</td><td>December 2, 2026</td><td>`gemini-4-neon`</td></tr>
+</tbody>
+</table>
+"""
+        found = lifecycle(sample)
+        self.assertIn("Ambiguous lifecycle routing statement", found["gemini-2.5-flash"]["review"])
+        self.assertIn("Ambiguous lifecycle routing statement", found["gemini-4-carbon"]["review"])
+        self.assertEqual(found["gemini-4-hydrogen"], {"review": "conflicting lifecycle table rows"})
+
+    def test_existing_markdown_model_and_lifecycle_tables_remain_supported(self):
+        models = """# Models
+*   *Model code* **gemini-4-hydrogen**
+{% table variant="model" %}
+* Model
+* Endpoint
+---
+* [Gemini 4 Neon](/docs/models/gemini-4-neon)
+* `gemini-4-neon`
+{% /table %}
+"""
+        deprecations = """{% table %}
+* Model
+* Release date
+* Shutdown date
+* Recommended replacement
+---
+* `gemini-4-hydrogen`
+* November 12, 2026
+* No shutdown date announced
+*
+{% /table %}
+"""
+        self.assertEqual(roster(models), {"gemini-4-hydrogen", "gemini-4-neon"})
+        self.assertEqual(lifecycle(deprecations)["gemini-4-hydrogen"], {"facts": ["NO_SHUTDOWN_ANNOUNCED"]})
 
     def test_api_breaking_and_dedupe(self):
         notices = api_notices(DOCS["changelog"])
