@@ -107,9 +107,254 @@ class ExtractionTests(unittest.TestCase):
         self.assertEqual(notices[0]["deadline"], "2027-01-15")
 
     def test_previously_verified_lifecycle_announcement_is_quiet(self):
-        note = "# Release notes\n## November 19, 2026\n* `gemini-2.5-flash` deprecated and redirects to `gemini-3.5-flash-lite`.\n"
-        known = {"gemini-2.5-flash": {"verifiedOn": "2026-11-23"}}
+        note = "# Release notes\n## November 19, 2026\n* `gemini-2.5-flash` is deprecated. Effective November 20, 2026, API requests automatically route to `gemini-3.5-flash-lite`.\n"
+        known = {"gemini-2.5-flash": {
+            "verifiedOn": "2026-11-23",
+            "facts": ["DEPRECATED", "REDIRECTION_ANNOUNCED"],
+            "redirectOn": "2026-11-20",
+            "redirectTargets": ["gemini-3.5-flash-lite"]}}
         self.assertEqual(lifecycle_notices(note, known, {"gemini-2.5-flash"}, NOW.date()), [])
+
+    def test_lifecycle_notice_excludes_replacement_and_alternative_targets(self):
+        note = ("# Release notes\n## December 1, 2026\n"
+                "* **Gemini 2.5 Pro deprecation and automatic routing**: `gemini-2.5-pro` is deprecated. "
+                "Effective December 1, 2026, API requests to `gemini-2.5-pro` automatically route to "
+                "`gemini-3.8-flash`. For a faster alternative, consider `gemini-3.7-flash`.\n")
+        eligible = {"gemini-2.5-pro", "gemini-3.8-flash", "gemini-3.7-flash"}
+        findings = lifecycle_notices(note, {}, eligible, dt.date(2026, 12, 6))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("gemini-2.5-pro", findings[0])
+        self.assertNotIn("gemini-3.8-flash", " ".join(findings))
+        self.assertNotIn("gemini-3.7-flash", " ".join(findings))
+
+    def test_lifecycle_notice_excludes_explicitly_unaffected_model(self):
+        note = ("# Release notes\n## December 1, 2026\n"
+                "* `gemini-2.5-flash` is deprecated. Effective December 1, 2026, requests automatically route to "
+                "`gemini-3.5-flash-lite`. `gemini-2.5-flash-lite` is not deprecated and remains available.\n")
+        eligible = {"gemini-2.5-flash", "gemini-2.5-flash-lite"}
+        findings = lifecycle_notices(note, {}, eligible, dt.date(2026, 12, 6))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("gemini-2.5-flash", findings[0])
+        self.assertNotIn("gemini-2.5-flash-lite", " ".join(findings))
+
+    def test_lifecycle_notice_identifies_multi_model_announcement(self):
+        note = ("# Release notes\n## December 1, 2026\n"
+                "* `gemini-2.5-pro` and `gemini-2.5-flash` are deprecated. Effective December 1, 2026, "
+                "API requests route to `gemini-3.8-flash`.\n")
+        eligible = {"gemini-2.5-pro", "gemini-2.5-flash", "gemini-3.8-flash"}
+        findings = lifecycle_notices(note, {}, eligible, dt.date(2026, 12, 6))
+        self.assertEqual(len(findings), 2)
+        joined = " ".join(findings)
+        self.assertIn("gemini-2.5-pro", joined)
+        self.assertIn("gemini-2.5-flash", joined)
+        self.assertNotIn("gemini-3.8-flash", joined)
+
+    def test_ambiguous_multi_model_lifecycle_announcement_fails_closed(self):
+        note = "# Release notes\n## December 1, 2026\n* `gemini-2.5-pro` and `gemini-2.5-flash` routing changed; use `gemini-3.8-flash`.\n"
+        findings = lifecycle_notices(note, {}, {"gemini-2.5-pro", "gemini-2.5-flash"}, dt.date(2026, 12, 6))
+        self.assertTrue(findings)
+        self.assertIn("ambiguous", findings[0])
+        self.assertNotIn("gemini-3.8-flash", " ".join(findings))
+
+    def test_lifecycle_table_requires_explicit_active_evidence(self):
+        future = """{% table %}* Model\n* Release date\n* Shutdown date\n* Recommended replacement\n---\n* `gemini-2.5-flash`\n* June 17, 2025\n* December 1, 2026\n* `gemini-3.5-flash-lite` (effective December 1, 2026, requests automatically route to `gemini-3.5-flash-lite`)\n{% /table %}"""
+        active = future.replace("* December 1, 2026\n", "* N/A\n").replace("effective December 1, 2026, requests automatically route", "requests now automatically route")
+        self.assertEqual(lifecycle(future)["gemini-2.5-flash"]["kind"], "ANNOUNCED_REDIRECTION")
+        self.assertEqual(lifecycle(active)["gemini-2.5-flash"]["kind"], "ACTIVE_REDIRECTION")
+
+    def test_lifecycle_table_incomplete_routing_and_shutdown_only_are_conservative(self):
+        incomplete = """{% table %}* Model\n* Release date\n* Shutdown date\n* Recommended replacement\n---\n* `gemini-2.5-flash`\n* June 17, 2025\n* N/A\n* `gemini-3.5-flash-lite` (requests automatically route to `gemini-3.5-flash-lite`)\n{% /table %}"""
+        shutdown = """{% table %}* Model\n* Release date\n* Shutdown date\n* Recommended replacement\n---\n* `gemini-2.5-pro`\n* June 17, 2025\n* December 1, 2026\n* `gemini-3.8-flash`\n{% /table %}"""
+        self.assertIn("Ambiguous lifecycle routing statement", lifecycle(incomplete)["gemini-2.5-flash"]["review"])
+        self.assertEqual(lifecycle(shutdown)["gemini-2.5-pro"]["kind"], "EARLIEST_SHUTDOWN")
+
+    def test_incomplete_published_evidence_does_not_suppress_announcement(self):
+        note = ("# Release notes\n## December 1, 2026\n"
+                "* `gemini-2.5-pro` is deprecated. Effective December 1, 2026, API requests automatically route to `gemini-3.8-flash`.\n")
+        known = {"gemini-2.5-pro": {"verifiedOn": "2026-12-06"}}
+        findings = lifecycle_notices(note, known, {"gemini-2.5-pro"}, dt.date(2026, 12, 6))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("gemini-2.5-pro", findings[0])
+
+    def test_changed_lifecycle_evidence_not_suppressed_by_later_verified_on(self):
+        note = ("# Release notes\n## December 1, 2026\n"
+                "* `gemini-2.5-pro` is deprecated. Effective December 1, 2026, API requests automatically route to `gemini-3.8-flash`.\n")
+        base = {"verifiedOn": "2026-12-06", "facts": ["DEPRECATED", "REDIRECTION_ANNOUNCED"],
+                "redirectOn": "2026-12-01", "redirectTargets": ["gemini-3.8-flash"]}
+        self.assertEqual(lifecycle_notices(note, {"gemini-2.5-pro": base},
+                                           {"gemini-2.5-pro"}, dt.date(2026, 12, 6)), [])
+        changed_target = {**base, "redirectTargets": ["gemini-4-carbon"], "replacements": ["gemini-4-carbon"]}
+        findings = lifecycle_notices(note, {"gemini-2.5-pro": changed_target},
+                                     {"gemini-2.5-pro"}, dt.date(2026, 12, 6))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("gemini-2.5-pro", findings[0])
+        changed_date = {**base, "redirectOn": "2026-12-15"}
+        findings = lifecycle_notices(note, {"gemini-2.5-pro": changed_date},
+                                     {"gemini-2.5-pro"}, dt.date(2026, 12, 6))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("gemini-2.5-pro", findings[0])
+
+    def test_explicit_restriction_change_requires_review(self):
+        note = ("# Release notes\n## December 1, 2026\n"
+                "* `gemini-2.5-pro` is deprecated. Effective December 1, 2026, API requests automatically route to "
+                "`gemini-3.8-flash`. Access is limited to existing active API users.\n")
+        base = {"verifiedOn": "2026-12-06", "facts": ["DEPRECATED", "REDIRECTION_ANNOUNCED"],
+                "redirectOn": "2026-12-01", "redirectTargets": ["gemini-3.8-flash"]}
+        self.assertEqual(len(lifecycle_notices(note, {"gemini-2.5-pro": base},
+                                               {"gemini-2.5-pro"}, dt.date(2026, 12, 6))), 1)
+        restricted = {**base, "facts": [*base["facts"], "ACCESS_RESTRICTED"],
+                      "restriction": "EXISTING_ACTIVE_API_USERS"}
+        self.assertEqual(lifecycle_notices(note, {"gemini-2.5-pro": restricted},
+                                           {"gemini-2.5-pro"}, dt.date(2026, 12, 6)), [])
+
+    def test_matching_routing_and_shutdown_evidence_is_quiet(self):
+        note = ("# Release notes\n## December 1, 2026\n"
+                "* `gemini-2.5-pro` is deprecated. Effective December 1, 2026, API requests automatically route to "
+                "`gemini-3.8-flash`. The model will be shut down on December 15, 2026.\n")
+        known = {"gemini-2.5-pro": {
+            "verifiedOn": "2026-12-06",
+            "facts": ["DEPRECATED", "REDIRECTION_ANNOUNCED", "SCHEDULED_SHUTDOWN"],
+            "redirectOn": "2026-12-01",
+            "redirectTargets": ["gemini-3.8-flash"],
+            "replacements": ["gemini-3.8-flash"],
+            "shutdownOn": "2026-12-15"}}
+        self.assertEqual(lifecycle_notices(note, known, {"gemini-2.5-pro"}, dt.date(2026, 12, 6)), [])
+
+    def test_changed_shutdown_date_with_matching_routing_requires_review(self):
+        note = ("# Release notes\n## December 1, 2026\n"
+                "* `gemini-2.5-pro` is deprecated. Effective December 1, 2026, API requests automatically route to "
+                "`gemini-3.8-flash`. The model will be shut down on December 15, 2026.\n")
+        known = {"gemini-2.5-pro": {
+            "verifiedOn": "2026-12-06",
+            "facts": ["DEPRECATED", "REDIRECTION_ANNOUNCED", "SCHEDULED_SHUTDOWN"],
+            "redirectOn": "2026-12-01",
+            "redirectTargets": ["gemini-3.8-flash"],
+            "replacements": ["gemini-3.8-flash"],
+            "shutdownOn": "2026-12-31"}}
+        findings = lifecycle_notices(note, known, {"gemini-2.5-pro"}, dt.date(2026, 12, 6))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("gemini-2.5-pro", findings[0])
+
+    def test_missing_published_shutdown_evidence_with_matching_routing_requires_review(self):
+        note = ("# Release notes\n## December 1, 2026\n"
+                "* `gemini-2.5-pro` is deprecated. Effective December 1, 2026, API requests automatically route to "
+                "`gemini-3.8-flash`. The model will be shut down on December 15, 2026.\n")
+        known = {"gemini-2.5-pro": {
+            "verifiedOn": "2026-12-06",
+            "facts": ["DEPRECATED", "REDIRECTION_ANNOUNCED"],
+            "redirectOn": "2026-12-01",
+            "redirectTargets": ["gemini-3.8-flash"],
+            "replacements": ["gemini-3.8-flash"]}}
+        findings = lifecycle_notices(note, known, {"gemini-2.5-pro"}, dt.date(2026, 12, 6))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("gemini-2.5-pro", findings[0])
+
+    def test_shutdown_date_colon_format_is_compared(self):
+        note = ("# Release notes\n## December 1, 2026\n"
+                "* `gemini-2.5-pro` is deprecated. Effective December 1, 2026, API requests automatically route to "
+                "`gemini-3.8-flash`. Shutdown date: December 15, 2026.\n")
+        known = {"gemini-2.5-pro": {
+            "verifiedOn": "2026-12-06",
+            "facts": ["DEPRECATED", "REDIRECTION_ANNOUNCED", "SCHEDULED_SHUTDOWN"],
+            "redirectOn": "2026-12-01",
+            "redirectTargets": ["gemini-3.8-flash"],
+            "replacements": ["gemini-3.8-flash"],
+            "shutdownOn": "2026-12-15"}}
+        self.assertEqual(lifecycle_notices(note, known, {"gemini-2.5-pro"}, dt.date(2026, 12, 6)), [])
+        changed = {**known, "gemini-2.5-pro": {**known["gemini-2.5-pro"], "shutdownOn": "2026-12-31"}}
+        findings = lifecycle_notices(note, changed, {"gemini-2.5-pro"}, dt.date(2026, 12, 6))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("gemini-2.5-pro", findings[0])
+
+    def test_routing_only_announcement_remains_quiet_when_matching(self):
+        note = ("# Release notes\n## December 1, 2026\n"
+                "* `gemini-2.5-pro` is deprecated. Effective December 1, 2026, API requests automatically route to "
+                "`gemini-3.8-flash`.\n")
+        known = {"gemini-2.5-pro": {
+            "verifiedOn": "2026-12-06",
+            "facts": ["DEPRECATED", "REDIRECTION_ANNOUNCED"],
+            "redirectOn": "2026-12-01",
+            "redirectTargets": ["gemini-3.8-flash"],
+            "replacements": ["gemini-3.8-flash"]}}
+        self.assertEqual(lifecycle_notices(note, known, {"gemini-2.5-pro"}, dt.date(2026, 12, 6)), [])
+
+    def test_non_routing_shutdown_date_matching_and_changed(self):
+        note = ("# Release notes\n## December 1, 2026\n"
+                "* `gemini-2.5-pro` is deprecated. The model will be shut down on December 15, 2026.\n")
+        base = {"verifiedOn": "2026-12-06", "facts": ["DEPRECATED", "SCHEDULED_SHUTDOWN"],
+                "shutdownOn": "2026-12-15"}
+        self.assertEqual(lifecycle_notices(note, {"gemini-2.5-pro": base},
+                                           {"gemini-2.5-pro"}, dt.date(2026, 12, 6)), [])
+        changed = {**base, "shutdownOn": "2026-12-31"}
+        findings = lifecycle_notices(note, {"gemini-2.5-pro": changed},
+                                     {"gemini-2.5-pro"}, dt.date(2026, 12, 6))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("gemini-2.5-pro", findings[0])
+
+    def test_non_routing_effective_date_is_not_shutdown_date(self):
+        note = ("# Release notes\n## December 1, 2026\n"
+                "* `gemini-2.5-pro` is deprecated. Effective December 1, 2026, the change takes effect. "
+                "The model will be shut down on December 15, 2026.\n")
+        matching = {"verifiedOn": "2026-12-06", "facts": ["DEPRECATED", "SCHEDULED_SHUTDOWN"],
+                    "shutdownOn": "2026-12-15"}
+        self.assertEqual(lifecycle_notices(note, {"gemini-2.5-pro": matching},
+                                           {"gemini-2.5-pro"}, dt.date(2026, 12, 6)), [])
+        wrong = {**matching, "shutdownOn": "2026-12-01"}
+        findings = lifecycle_notices(note, {"gemini-2.5-pro": wrong},
+                                     {"gemini-2.5-pro"}, dt.date(2026, 12, 6))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("gemini-2.5-pro", findings[0])
+
+    def test_non_routing_missing_or_unparseable_shutdown_date_requires_review(self):
+        facts = ["DEPRECATED", "SCHEDULED_SHUTDOWN"]
+        heading = "# Release notes\n## December 1, 2026\n"
+        undated = heading + "* `gemini-2.5-pro` is deprecated. The model will be shut down.\n"
+        unparseable = (heading + "* `gemini-2.5-pro` is deprecated. "
+                       "The model will be shut down on December 32, 2026.\n")
+        dated = (heading + "* `gemini-2.5-pro` is deprecated. "
+                 "The model will be shut down on December 15, 2026.\n")
+        cases = [
+            (undated, {"facts": facts, "shutdownOn": "2026-12-15"}),
+            (unparseable, {"facts": facts, "shutdownOn": "2026-12-15"}),
+            (dated, {"facts": facts}),
+            (dated, {"facts": ["DEPRECATED"]}),
+        ]
+        for note, prior in cases:
+            known = {"gemini-2.5-pro": {"verifiedOn": "2026-12-06", **prior}}
+            findings = lifecycle_notices(note, known, {"gemini-2.5-pro"}, dt.date(2026, 12, 6))
+            self.assertEqual(len(findings), 1)
+            self.assertIn("gemini-2.5-pro", findings[0])
+
+    def test_routing_missing_or_unparseable_shutdown_date_requires_review(self):
+        base = {"verifiedOn": "2026-12-06",
+                "facts": ["DEPRECATED", "REDIRECTION_ANNOUNCED", "SCHEDULED_SHUTDOWN"],
+                "redirectOn": "2026-12-01", "redirectTargets": ["gemini-3.8-flash"],
+                "replacements": ["gemini-3.8-flash"], "shutdownOn": "2026-12-15"}
+        prefix = ("# Release notes\n## December 1, 2026\n"
+                  "* `gemini-2.5-pro` is deprecated. Effective December 1, 2026, API requests automatically route to "
+                  "`gemini-3.8-flash`. ")
+        notes = [
+            prefix + "The model will be shut down.\n",
+            prefix + "The model will be shut down on December 32, 2026.\n",
+        ]
+        for note in notes:
+            findings = lifecycle_notices(note, {"gemini-2.5-pro": base},
+                                         {"gemini-2.5-pro"}, dt.date(2026, 12, 6))
+            self.assertEqual(len(findings), 1)
+            self.assertIn("gemini-2.5-pro", findings[0])
+
+    def test_routing_shutdown_date_matching_evidence_remains_suppressible(self):
+        note = ("# Release notes\n## December 1, 2026\n"
+                "* `gemini-2.5-pro` is deprecated. Effective December 1, 2026, API requests automatically route to "
+                "`gemini-3.8-flash`. The model will be shut down on December 15, 2026.\n")
+        known = {"gemini-2.5-pro": {
+            "verifiedOn": "2026-12-06",
+            "facts": ["DEPRECATED", "REDIRECTION_ANNOUNCED", "SCHEDULED_SHUTDOWN"],
+            "redirectOn": "2026-12-01",
+            "redirectTargets": ["gemini-3.8-flash"],
+            "replacements": ["gemini-3.8-flash"],
+            "shutdownOn": "2026-12-15"}}
+        self.assertEqual(lifecycle_notices(note, known, {"gemini-2.5-pro"}, dt.date(2026, 12, 6)), [])
 
     def test_december_first_changelog_subjects_exclude_targets_replacements_and_unaffected(self):
         note = (FIX / "december-1-lifecycle-changelog.md").read_text(encoding="utf-8")
@@ -124,18 +369,6 @@ class ExtractionTests(unittest.TestCase):
         self.assertIn("gemini-2.5-pro", findings[0])
         for excluded in ("gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"):
             self.assertNotIn(excluded, " ".join(findings))
-
-    def test_ambiguous_multi_model_lifecycle_announcement_fails_closed(self):
-        note = "# Release notes\n## December 1, 2026\n* `gemini-2.5-pro` and `gemini-2.5-flash` routing changed; use `gemini-3.8-flash`.\n"
-        findings = lifecycle_notices(note, {}, {"gemini-2.5-pro", "gemini-2.5-flash"}, dt.date(2026, 12, 6))
-        self.assertTrue(findings)
-        self.assertIn("ambiguous", findings[0])
-
-    def test_lifecycle_table_requires_explicit_active_evidence(self):
-        future = """{% table %}* Model\n* Release date\n* Shutdown date\n* Recommended replacement\n---\n* `gemini-2.5-flash`\n* June 17, 2025\n* December 1, 2026\n* `gemini-3.5-flash-lite` (effective December 1, 2026, requests automatically route to `gemini-3.5-flash-lite`)\n{% /table %}"""
-        active = future.replace("* December 1, 2026\n", "* N/A\n").replace("effective December 1, 2026, requests automatically route", "requests now automatically route")
-        self.assertEqual(lifecycle(future)["gemini-2.5-flash"]["kind"], "ANNOUNCED_REDIRECTION")
-        self.assertEqual(lifecycle(active)["gemini-2.5-flash"]["kind"], "ACTIVE_REDIRECTION")
 
     def test_existing_api_issue_is_not_recreated(self):
         notices = {"api": api_notices(DOCS["changelog"]), "review": [], "failures": []}
