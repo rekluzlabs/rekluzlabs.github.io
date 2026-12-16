@@ -1,4 +1,5 @@
 """Conservative exact-ID extraction from Google's Markdown documentation."""
+import html
 import re
 import datetime as dt
 from dataclasses import dataclass
@@ -13,10 +14,44 @@ def sections(markdown):
             for i, m in enumerate(matches)]
 
 
+_HTML_TABLE = re.compile(r"<table\b[^>]*>([\s\S]*?)</table\s*>", re.I)
+_HTML_ROW = re.compile(r"<tr\b[^>]*>([\s\S]*?)</tr\s*>", re.I)
+_HTML_CELL = re.compile(r"<t[hd]\b[^>]*>([\s\S]*?)</t[hd]\s*>", re.I)
+
+
+def _html_tables(markdown):
+    """Parse raw HTML tables into rows of whitespace-normalized cell text."""
+    tables = []
+    for body in _HTML_TABLE.findall(markdown):
+        rows = []
+        for row in _HTML_ROW.findall(body):
+            cells = []
+            for cell in _HTML_CELL.findall(row):
+                cell = re.sub(r"</?code\b[^>]*>", "`", cell, flags=re.I)
+                cells.append(" ".join(html.unescape(re.sub(r"<[^>]+>", " ", cell)).split()))
+            rows.append(cells)
+        if rows:
+            tables.append(rows)
+    return tables
+
+
 def roster(markdown):
-    # Google's current page has four model-code cards, then explicit Endpoint
+    # Google's current page has model-code cards, then explicit Endpoint
     # columns in model tables. Links and prose alone are not model identifiers.
-    codes = set(re.findall(r"\*Model code\*\s*\*\*(gemini-[a-z0-9][a-z0-9.-]{1,126})\*\*", markdown))
+    codes = set(re.findall(
+        r"^[ \t]*(?:\*[ \t]+)?\*{1,2}Model code\*{1,2}:?[ \t]*(?:\r?\n[ \t]*)?"
+        r"\*\*(gemini-[a-z0-9][a-z0-9.-]{1,126})\*\*", markdown, re.M))
+    for rows in _html_tables(markdown):
+        headers = rows[0]
+        endpoints = [index for index, header in enumerate(headers) if header.casefold() == "endpoint"]
+        if len(endpoints) != 1:
+            continue
+        endpoint_index = endpoints[0]
+        for cells in rows[1:]:
+            if len(cells) != len(headers) or endpoint_index >= len(cells):
+                continue
+            codes.update(re.findall(
+                r"`(gemini-[a-z0-9][a-z0-9.-]{1,126})`", cells[endpoint_index]))
     for block in re.findall(r"\{% table\b[^%]*variant=\"model\"[^%]*%\}([\s\S]*?)\{% /table %\}", markdown):
         header = block.split("---", 1)[0]
         if not re.search(r"(?m)^\s*\*\s*Endpoint\s*$", header):
@@ -213,10 +248,35 @@ def _explicit_affected_models(text, ids, excluded):
     return affected - excluded
 
 
+def _lifecycle_item(model, date, replacement):
+    targets = sorted(set(_LINKED_ID.findall(replacement)) - {model})
+    routing = bool(_ROUTING_LANGUAGE.search(replacement))
+    route_targets = _route_targets(replacement)
+    effective = _EFFECTIVE_DATE.search(replacement)
+    active = bool(_ACTIVE_ROUTING.search(replacement)) and not bool(_FUTURE_ROUTING.search(replacement))
+    if date == "No shutdown date announced":
+        return {"facts": ["NO_SHUTDOWN_ANNOUNCED"]}
+    if routing:
+        if active and route_targets and not effective:
+            return {"kind": "ACTIVE_REDIRECTION", "targets": route_targets,
+                    "review": f"Review active provider redirection: {replacement}"}
+        if effective and date == effective.group(1) and route_targets and not active:
+            return {"kind": "ANNOUNCED_REDIRECTION", "date": date, "targets": route_targets,
+                    "review": f"Review announced provider redirection on {date}: {replacement}"}
+        return {"review": f"Ambiguous lifecycle routing statement: {replacement}"}
+    return {"kind": "EARLIEST_SHUTDOWN", "date": date, "targets": targets,
+            "review": f"Review earliest possible shutdown: {date}; replacement: {replacement}"}
+
+
 def lifecycle(markdown):
     # Deprecation-table dates are earliest possible unless a separate exact
     # announcement confirms shutdown. Repeated identical specialist rows merge.
     records = {}
+    def record(model, item):
+        if model in records and records[model] != item:
+            records[model] = {"review": "conflicting lifecycle table rows"}
+        else:
+            records[model] = item
     for table in re.findall(r"\{% table\b[^%]*%\}([\s\S]*?)\{% /table %\}", markdown):
         header = table.split("---", 1)[0]
         if not all(re.search(r"(?m)^\s*\*\s*" + column + r"\s*$", header)
@@ -231,29 +291,28 @@ def lifecycle(markdown):
             if not match:
                 continue
             model, date, replacement = match.group(0)[1:-1], cells[2], cells[3]
-            targets = sorted(set(_LINKED_ID.findall(replacement)) - {model})
-            routing = bool(_ROUTING_LANGUAGE.search(replacement))
-            route_targets = _route_targets(replacement)
-            effective = _EFFECTIVE_DATE.search(replacement)
-            active = bool(_ACTIVE_ROUTING.search(replacement)) and not bool(_FUTURE_ROUTING.search(replacement))
-            if date == "No shutdown date announced":
-                item = {"facts": ["NO_SHUTDOWN_ANNOUNCED"]}
-            elif routing:
-                if active and route_targets and not effective:
-                    item = {"kind": "ACTIVE_REDIRECTION", "targets": route_targets,
-                            "review": f"Review active provider redirection: {replacement}"}
-                elif effective and date == effective.group(1) and route_targets and not active:
-                    item = {"kind": "ANNOUNCED_REDIRECTION", "date": date, "targets": route_targets,
-                            "review": f"Review announced provider redirection on {date}: {replacement}"}
-                else:
-                    item = {"review": f"Ambiguous lifecycle routing statement: {replacement}"}
-            else:
-                item = {"kind": "EARLIEST_SHUTDOWN", "date": date, "targets": targets,
-                        "review": f"Review earliest possible shutdown: {date}; replacement: {replacement}"}
-            if model in records and records[model] != item:
-                records[model] = {"review": "conflicting lifecycle table rows"}
-            else:
-                records[model] = item
+            record(model, _lifecycle_item(model, date, replacement))
+    for rows in _html_tables(markdown):
+        headers = rows[0]
+        columns = {}
+        for name in ("Model", "Release date", "Shutdown date", "Recommended replacement"):
+            matches = [index for index, header in enumerate(headers) if header.casefold() == name.casefold()]
+            if len(matches) != 1:
+                columns = None
+                break
+            columns[name] = matches[0]
+        if columns is None:
+            continue
+        for cells in rows[1:]:
+            model = re.fullmatch(r"`(" + _ID_CODE + r")`",
+                                 cells[columns["Model"]] if columns["Model"] < len(cells) else "")
+            if not model:
+                continue
+            if len(cells) != len(headers) or max(columns.values()) >= len(cells):
+                record(model.group(1), {"review": "incomplete lifecycle table row"})
+                continue
+            record(model.group(1), _lifecycle_item(
+                model.group(1), cells[columns["Shutdown date"]], cells[columns["Recommended replacement"]]))
     return records
 
 
