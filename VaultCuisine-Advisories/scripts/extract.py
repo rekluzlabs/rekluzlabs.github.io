@@ -102,6 +102,117 @@ def generate_content_applicable(markdown):
                           markdown, re.I)) and not bool(re.search(r"\bgenerateContent\b\s+API\s+(?:is\s+)?not supported\b", markdown, re.I))
 
 
+_ID_CODE = r"gemini-[a-z0-9][a-z0-9.-]{1,126}"
+_LINKED_ID = re.compile(r"`(" + _ID_CODE + r")`")
+_ROUTING_LANGUAGE = re.compile(r"\b(?:routes?|routed|redirects?|redirected)\b", re.I)
+_ROUTE_TARGET = re.compile(
+    r"\b(?:routes?|routed|redirects?|redirected)\s+"
+    r"(?:(?:API\s+requests?)\s+)?"
+    r"(?:(?:now|currently|already|automatically|directly)\s+)*"
+    r"to\s+\[?`(" + _ID_CODE + r")`", re.I)
+_EFFECTIVE_DATE = re.compile(r"\b(?:effective|starting|beginning)\s+([A-Z][a-z]+\s+\d{1,2},\s+\d{4})", re.I)
+_SHUTDOWN_DATE = re.compile(
+    r"\b(?:shuts?\s+down|shutdown|retir(?:e|es|ed|ement)|sunset(?:s|ted)?)\b"
+    r"[^.;]{0,60}?\b(?:on|by|date(?:\s+is)?)?\s*:?\s*"
+    r"([A-Z][a-z]+\s+\d{1,2},\s+\d{4})", re.I)
+_ACTIVE_ROUTING = re.compile(
+    r"\b(?:now|currently|already|is\s+in\s+effect|are\s+in\s+effect|has\s+taken\s+effect|have\s+taken\s+effect|in\s+effect)\b", re.I)
+_FUTURE_ROUTING = re.compile(
+    r"\bwill\s+(?:now\s+|then\s+)?(?:automatically\s+)?(?:route|redirect|be\s+routed|be\s+redirected)\b", re.I)
+_UNAFFECTED = re.compile(
+    r"\b(?:not\s+(?:be\s+|being\s+)?deprecated|unaffected|not\s+affected|does\s+not\s+affect|"
+    r"doesn't\s+affect|remains?\s+available|still\s+available|not\s+subject|continues?\s+to\s+be\s+available)\b", re.I)
+_REPLACEMENT_PREFIX = re.compile(
+    r"(?:\b(?:routes?|routed|redirects?|redirected|migrat(?:e|es|ed|ing)|upgrad(?:e|es|ed|ing)|"
+    r"switch(?:es|ed|ing)?|mov(?:e|es|ed|ing))\b[^.;:]{0,60}\bto"
+    r"|\b(?:replaced\s+by|succeeded\s+by|superseded\s+by|recommended\s+replacement(?:\s+is)?|"
+    r"replacement(?:\s+is|\s+model)?|consider(?:ing)?|prefer(?:red)?|use|using|adopt(?:ing)?|choose|"
+    r"alternative(?:\s+is)?)\b)\s*:?\s*(?:the\s+)?\[?\s*$", re.I)
+_REPLACEMENT_SUFFIX = re.compile(
+    r"^(?:\]\([^)]*\))?\s*(?:as\s+(?:a\s+|the\s+)?(?:recommended\s+)?(?:replacement|alternative)|"
+    r"is\s+(?:a\s+|the\s+)?(?:recommended\s+)?(?:replacement|alternative)|"
+    r"is\s+recommended\s+as\s+(?:a\s+|the\s+)?(?:replacement|alternative)|instead\b|replaces?\b|supersedes?\b)", re.I)
+_STATE_AFTER_ID = re.compile(
+    r"^(?:\]\([^)]*\))?(?:`[^`]*`|[^.;:]){0,100}?"
+    r"\b(?:deprecated|shut\s+down|retired|sunset(?:ted)?|removed|withdrawn)\b", re.I)
+_ACTION_IDS = re.compile(
+    r"\b(?:deprecates?|deprecation\s+of|retires?|retiring|shuts?\s+down|shutting\s+down|"
+    r"sunset(?:s|ting)?|removes?|removing|affects?|applies\s+to)\s+"
+    r"(?:the\s+)?(?:models?\s+)?(?:both\s+)?"
+    r"((?:\[?`" + _ID_CODE + r"`\]?(?:\([^)]*\))?(?:\s*(?:,|and|&)\s*)?)+)", re.I)
+_AFFECTED_LIST = re.compile(
+    r"(?:\baffected\s+models?\b|\bmodels?\s+affected\b|\bmodels?\s+(?:are|will\s+be)\s+affected\b|"
+    r"\bthe\s+following\s+models?\b)[^`]{0,60}"
+    r"((?:\[?`" + _ID_CODE + r"`\]?(?:\([^)]*\))?(?:\s*(?:,|and|&)\s*)?)+)", re.I)
+_RESTRICTED_NOTICE = re.compile(
+    r"\b(?:existing|prior|previous)\s+(?:active\s+)?(?:API\s+)?users?\b"
+    r"|\b(?:access|usage)\s+(?:is\s+)?restricted\b"
+    r"|\blimited\s+to\s+[^.]{0,60}\b(?:users?|accounts?)\b", re.I)
+_UNRESTRICTED_NOTICE = re.compile(
+    r"\b(?:unrestricted|no\s+longer\s+restricted|restriction\s+removed|available\s+to\s+all\s+users)\b", re.I)
+
+
+def _route_targets(text):
+    return sorted(set(_ROUTE_TARGET.findall(text)))
+
+
+def _shutdown_day(text):
+    match = _SHUTDOWN_DATE.search(text)
+    if not match:
+        return None
+    try:
+        return dt.datetime.strptime(" ".join(match.group(1).split()), "%B %d, %Y").date().isoformat()
+    except ValueError:
+        return None
+
+
+def _excluded_models(text, ids):
+    excluded = set()
+    sentences = re.split(r"(?<=[.!?])\s+|;\s*|,?\s+\b(?:but|while|whereas)\b", text, flags=re.I)
+    for model in ids:
+        token = f"`{model}`"
+        for sentence in sentences:
+            if token not in sentence:
+                continue
+            for mention in re.finditer(re.escape(token), sentence):
+                window = sentence[max(0, mention.start()-100):min(len(sentence), mention.end()+100)]
+                if _UNAFFECTED.search(window):
+                    excluded.add(model)
+                    break
+            if model in excluded:
+                break
+    return excluded
+
+
+def _replacement_models(text, ids):
+    result = set()
+    for model in ids:
+        token = f"`{model}`"
+        for mention in re.finditer(re.escape(token), text):
+            before = text[max(0, mention.start()-100):mention.start()]
+            after = text[mention.end():mention.end()+120]
+            if _REPLACEMENT_PREFIX.search(before) or _REPLACEMENT_SUFFIX.search(after):
+                result.add(model)
+                break
+    return result
+
+
+def _explicit_affected_models(text, ids, excluded):
+    affected = set()
+    for model in ids:
+        if model in excluded:
+            continue
+        token = f"`{model}`"
+        for mention in re.finditer(re.escape(token), text):
+            if _STATE_AFTER_ID.match(text[mention.end():mention.end()+180]):
+                affected.add(model)
+                break
+    for pattern in (_ACTION_IDS, _AFFECTED_LIST):
+        for match in pattern.finditer(text):
+            affected.update(_LINKED_ID.findall(match.group(1)))
+    return affected - excluded
+
+
 def lifecycle(markdown):
     # Deprecation-table dates are earliest possible unless a separate exact
     # announcement confirms shutdown. Repeated identical specialist rows merge.
@@ -116,24 +227,26 @@ def lifecycle(markdown):
             cells = [" ".join(cell.split()) for cell in (parts[1:] if parts[0] == "" else parts)]
             if len(cells) != 4:
                 continue
-            match = re.fullmatch(r"`(gemini-[a-z0-9][a-z0-9.-]{1,126})`", cells[0])
+            match = re.fullmatch(r"`(?:" + _ID_CODE + r")`", cells[0])
             if not match:
                 continue
-            model, date, replacement = match.group(1), cells[2], cells[3]
-            targets = sorted(set(re.findall(r"`(gemini-[a-z0-9][a-z0-9.-]{1,126})`", replacement)) - {model})
-            route_targets = sorted(set(re.findall(r"\bautomatically routes?\s+(?:API requests\s+)?to\s+\[?`(gemini-[a-z0-9][a-z0-9.-]{1,126})`", replacement, re.I)))
+            model, date, replacement = match.group(0)[1:-1], cells[2], cells[3]
+            targets = sorted(set(_LINKED_ID.findall(replacement)) - {model})
+            routing = bool(_ROUTING_LANGUAGE.search(replacement))
+            route_targets = _route_targets(replacement)
+            effective = _EFFECTIVE_DATE.search(replacement)
+            active = bool(_ACTIVE_ROUTING.search(replacement)) and not bool(_FUTURE_ROUTING.search(replacement))
             if date == "No shutdown date announced":
                 item = {"facts": ["NO_SHUTDOWN_ANNOUNCED"]}
-            elif date == "N/A" and re.search(r"automatically routes?", replacement, re.I) and re.search(r"\b(?:now|currently|is in effect|are in effect|no longer available|already routes)\b", replacement, re.I):
-                item = {"kind": "ACTIVE_REDIRECTION", "targets": route_targets,
-                        "review": f"Review active provider redirection: {replacement}"}
-            elif re.search(r"(?:automatically route|automatically routes)", replacement, re.I):
-                announced = re.search(r"(?:effective|starting|beginning)\s+([A-Z][a-z]+\s+\d{1,2},\s+\d{4})", replacement, re.I)
-                if not announced or date != announced.group(1) or not route_targets:
-                    item = {"review": f"Ambiguous lifecycle routing statement: {replacement}"}
-                else:
+            elif routing:
+                if active and route_targets and not effective:
+                    item = {"kind": "ACTIVE_REDIRECTION", "targets": route_targets,
+                            "review": f"Review active provider redirection: {replacement}"}
+                elif effective and date == effective.group(1) and route_targets and not active:
                     item = {"kind": "ANNOUNCED_REDIRECTION", "date": date, "targets": route_targets,
                             "review": f"Review announced provider redirection on {date}: {replacement}"}
+                else:
+                    item = {"review": f"Ambiguous lifecycle routing statement: {replacement}"}
             else:
                 item = {"kind": "EARLIEST_SHUTDOWN", "date": date, "targets": targets,
                         "review": f"Review earliest possible shutdown: {date}; replacement: {replacement}"}
@@ -142,6 +255,72 @@ def lifecycle(markdown):
             else:
                 records[model] = item
     return records
+
+
+def _notice_matches_published(prior, text):
+    if not prior:
+        return False
+    facts = set(prior.get("facts", []))
+    if not facts:
+        return False
+    routing = bool(_ROUTING_LANGUAGE.search(text))
+    route_targets = set(_route_targets(text))
+    effective = _EFFECTIVE_DATE.search(text)
+    effective_day = None
+    if effective:
+        try:
+            effective_day = dt.datetime.strptime(" ".join(effective.group(1).split()), "%B %d, %Y").date().isoformat()
+        except ValueError:
+            return False
+    active = bool(_ACTIVE_ROUTING.search(text)) and not bool(_FUTURE_ROUTING.search(text))
+    says_deprecated = bool(re.search(r"\bdeprecat", text, re.I))
+    says_shutdown = bool(re.search(r"\b(?:shut\s*down|shutdown|retir(?:e|ed|ement)|sunset(?:ted)?)\b", text, re.I))
+    if routing:
+        if not route_targets:
+            return False
+        if active and effective:
+            return False
+        if active and not effective:
+            if "REDIRECTION_ACTIVE" not in facts:
+                return False
+            if set(prior.get("redirectTargets", [])) != route_targets:
+                return False
+        elif effective_day and not active:
+            if "REDIRECTION_ANNOUNCED" not in facts:
+                return False
+            if prior.get("redirectOn") != effective_day:
+                return False
+            if set(prior.get("redirectTargets", [])) != route_targets:
+                return False
+        else:
+            return False
+        if says_deprecated and "DEPRECATED" not in facts:
+            return False
+        if prior.get("replacements") and not route_targets <= set(prior["replacements"]):
+            return False
+        if says_shutdown:
+            if not facts & {"SHUT_DOWN", "EARLIEST_SHUTDOWN", "SCHEDULED_SHUTDOWN"}:
+                return False
+            shutdown_day = _shutdown_day(text)
+            if not shutdown_day or prior.get("shutdownOn") != shutdown_day:
+                return False
+    elif says_shutdown:
+        if not facts & {"SHUT_DOWN", "EARLIEST_SHUTDOWN", "SCHEDULED_SHUTDOWN"}:
+            return False
+        shutdown_day = _shutdown_day(text)
+        if not shutdown_day or prior.get("shutdownOn") != shutdown_day:
+            return False
+    elif says_deprecated:
+        if "DEPRECATED" not in facts:
+            return False
+    else:
+        return False
+    if _RESTRICTED_NOTICE.search(text):
+        if "ACCESS_RESTRICTED" not in facts or prior.get("restriction") != "EXISTING_ACTIVE_API_USERS":
+            return False
+    if _UNRESTRICTED_NOTICE.search(text) and "ACCESS_RESTRICTED" in facts:
+        return False
+    return True
 
 
 def lifecycle_notices(markdown, known=None, eligible=None, today=None):
@@ -159,62 +338,28 @@ def lifecycle_notices(markdown, known=None, eligible=None, today=None):
             continue
         if not 0 <= (today - announced).days <= 45:
             continue
-        for line in re.split(r"\n\s*\*\s+", body):
+        for raw in re.split(r"\n\s*\*\s+", body):
+            line = " ".join(raw.split())
             if not re.search(r"deprecat|retir|shutdown|redirec|rout|correct|replac", line, re.I):
                 continue
-            affected = set()
-            ids = list(dict.fromkeys(re.findall(r"`(gemini-[a-z0-9][a-z0-9.-]{1,126})`", line)))
-            excluded = set()
-            for model in ids:
-                for mention in re.finditer(re.escape(f"`{model}`"), line):
-                    window = line[max(0, mention.start()-120):min(len(line), mention.end()+120)]
-                    if re.search(r"\b(?:not deprecated|unaffected|not affected|remains available|not subject)\b", window, re.I):
-                        excluded.add(model)
-            # First model in an explicit named announcement is the subject;
-            # subsequent IDs are destinations/recommendations unless explicitly
-            # introduced as another affected model.
-            title_subject = re.search(r"\*\*[^*]*(?:deprecation|shutdown|automatic routing)[^*]*\*\*:\s*\[?`(gemini-[a-z0-9][a-z0-9.-]{1,126})`", line, re.I)
-            subject = title_subject or re.search(r"`(gemini-[a-z0-9][a-z0-9.-]{1,126})`[^\n]{0,80}\b(?:(?:is\s+)?deprecated|is shut down|will be shut down)", line, re.I)
-            if subject:
-                affected.add(next(group for group in subject.groups() if group))
-            else:
-                for model in ids:
-                    pos = line.find(f"`{model}`")
-                    prefix = line[max(0, pos-100):pos]
-                    if re.search(r"\b(?:deprecates|deprecation of|shuts down|retires)\s*$", prefix, re.I):
-                        affected.add(model)
-            affected -= excluded
-            if not affected and re.search(r"deprecat|retir|shutdown|redirec|rout|correct", line, re.I):
-                ids = (set(ids) - excluded) & (eligible | set(known))
-                if len(ids) == 1:
-                    affected = ids
-                elif ids and re.search(r"\b(?:affected models|models affected|the following models)\b", line, re.I):
-                    affected = ids - excluded
-                elif ids:
-                    found.append(f"{title}: ambiguous lifecycle announcement: {', '.join(sorted(ids))}")
+            ids = list(dict.fromkeys(_LINKED_ID.findall(line)))
+            excluded = _excluded_models(line, ids)
+            replacements = _replacement_models(line, ids)
+            affected = (_explicit_affected_models(line, ids, excluded) - replacements) & (set(ids) - excluded)
+            if not affected:
+                remaining = [model for model in ids if model not in excluded and model not in replacements]
+                candidates = [model for model in remaining if model in eligible or model in known]
+                if len(candidates) == 1:
+                    affected = {candidates[0]}
+                elif len(candidates) > 1:
+                    found.append(f"{title}: ambiguous lifecycle announcement: {', '.join(sorted(candidates))}")
                     continue
             for model in sorted(affected):
                 if model not in eligible and model not in known:
                     continue
                 prior = known.get(model)
-                if prior and prior.get("verifiedOn", "") >= announced.isoformat():
+                if _notice_matches_published(prior, line):
                     continue
-                # Matching B1 evidence can predate the release-note date when
-                # the same redirect fact/date/target/restriction is published.
-                effective = re.search(r"(?:effective|starting|beginning)\s+([A-Z][a-z]+\s+\d{1,2},\s+\d{4})", line, re.I)
-                route_targets = set(re.findall(r"\bautomatically routes?\s+(?:API requests\s+)?to\s+\[?`(gemini-[a-z0-9][a-z0-9.-]{1,126})`", line, re.I))
-                if not route_targets:
-                    route_targets = set(re.findall(r"\bredirects?\s+to\s+\[?`(gemini-[a-z0-9][a-z0-9.-]{1,126})`", line, re.I))
-                if prior and effective and route_targets:
-                    try:
-                        effective_day = dt.datetime.strptime(effective.group(1), "%B %d, %Y").date().isoformat()
-                    except ValueError:
-                        effective_day = None
-                    same_redirect = (effective_day == prior.get("redirectOn") and
-                        route_targets == set(prior.get("redirectTargets", [])) and
-                        bool(set(prior.get("facts", [])) & {"REDIRECTION_ANNOUNCED", "REDIRECTION_ACTIVE"}))
-                    if same_redirect:
-                        continue
                 found.append(f"{title}: {model}: inspect official announcement/correction and exact deadline")
     return sorted(set(found))[:100]
 
