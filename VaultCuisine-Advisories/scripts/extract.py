@@ -473,4 +473,3 @@ def migration_risks(markdown):
     if re.search(r"generateContent.{0,100}(?:deprecated|no longer supported|must migrate|sunset)", introduction, re.I | re.S):
         return [{"date": "undated migration guide", "summary": "Google documents migration from GenerateContent to the Interactions API; inspect continued availability and deadlines.", "source": "https://aistudio.google.com/docs/migrate-to-interactions"}]
     return []
-
