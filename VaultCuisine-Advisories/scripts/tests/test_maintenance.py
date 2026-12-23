@@ -226,13 +226,88 @@ Prose mentions `gemini-4-prose-decoy`.
         changed = DOCS["pricing"].replace("* Free of charge", "* Not available")
         self.assertEqual(prices(changed)["gemini-4-hydrogen"].tier, "PAID_ONLY")
         conflict = DOCS["pricing"].replace("`gemini-4-hydrogen`", "`gemini-4-hydrogen`\nEvery token is counted and billed.")
-        self.assertFalse(prices(conflict)["gemini-4-hydrogen"].confident)
+        result = prices(conflict)["gemini-4-hydrogen"]
+        self.assertEqual(result.tier, "UNKNOWN")
+        self.assertFalse(result.confident)
 
     def test_restricted_unknown_layout(self):
         restricted = DOCS["pricing"].replace("`gemini-4-hydrogen`", "`gemini-4-hydrogen`\nLimited to existing active API users.")
         self.assertEqual(prices(restricted)["gemini-4-hydrogen"].tier, "RESTRICTED_FREE")
         self.assertEqual(prices("## Gemini 4 New {% id=\"gemini-4-new\" %}\nNo table" )["gemini-4-new"].tier, "UNKNOWN")
         self.assertEqual(prices("<html>layout changed</html>"), {})
+
+    def test_raw_html_standard_pricing_table_is_parsed(self):
+        sample = """## Gemini 4 Test {#gemini-4-test}
+
+*[`gemini-4-test`](/docs/models/gemini-4-test)*
+
+Standard
+
+<table>
+<thead><tr><th>Feature</th><th>Free Tier</th><th>Paid Tier, per 1M tokens in USD</th></tr></thead>
+<tbody>
+<tr><td>Input price (text, image, video)</td><td>Free of charge</td><td>$1.00</td></tr>
+<tr><td>Output price (including thinking tokens)</td><td>Free of charge</td><td>$4.00</td></tr>
+</tbody>
+</table>
+
+Batch
+
+<table>
+<thead><tr><th>Feature</th><th>Free Tier</th></tr></thead>
+<tbody><tr><td>Input price</td><td>Not available</td></tr><tr><td>Output price</td><td>Not available</td></tr></tbody>
+</table>
+"""
+        result = prices(sample)["gemini-4-test"]
+        self.assertEqual((result.tier, result.confident), ("FREE", True))
+
+    def test_raw_html_standard_pricing_unavailable_partial_and_conflict(self):
+        base = """## Gemini 4 Test {#gemini-4-test}
+
+`gemini-4-test`
+
+Standard
+
+<table>
+<thead><tr><th>Feature</th><th>Free Tier</th></tr></thead>
+<tbody>
+<tr><td>Input price</td><td>{input}</td></tr>
+<tr><td>Output price</td><td>{output}</td></tr>
+</tbody>
+</table>
+"""
+        paid = prices(base.replace("{input}", "Not available").replace("{output}", "Not available"))["gemini-4-test"]
+        self.assertEqual((paid.tier, paid.confident), ("PAID_ONLY", True))
+        partial = prices(base.replace("{input}", "Free of charge").replace("{output}", "Not available"))["gemini-4-test"]
+        self.assertEqual((partial.tier, partial.confident), ("UNKNOWN", False))
+        conflict = prices(base.replace("{input}", "Free of charge").replace("{output}", "Free of charge")
+                          + "\nEvery token is counted and billed.\n")["gemini-4-test"]
+        self.assertEqual((conflict.tier, conflict.confident), ("UNKNOWN", False))
+        self.assertIn("Conflicting billing statements require review.", conflict.caveat)
+
+    def test_raw_html_standard_pricing_stops_at_other_sections(self):
+        for marker in ("Batch", "Flex", "Priority", "Standard"):
+            with self.subTest(marker=marker):
+                sample = """## Gemini 4 Test {#gemini-4-test}
+
+`gemini-4-test`
+
+Standard
+
+No pricing table for this section.
+
+""" + marker + """
+
+<table>
+<thead><tr><th>Feature</th><th>Free Tier</th></tr></thead>
+<tbody>
+<tr><td>Input price</td><td>Free of charge</td></tr>
+<tr><td>Output price</td><td>Free of charge</td></tr>
+</tbody>
+</table>
+"""
+                result = prices(sample)["gemini-4-test"]
+                self.assertEqual((result.tier, result.confident), ("UNKNOWN", False))
 
     def test_lifecycle_earliest_and_replacement_review(self):
         found = lifecycle(DOCS["deprecations"])
@@ -510,6 +585,62 @@ December 2, 2025
         shutdown = """{% table %}* Model\n* Release date\n* Shutdown date\n* Recommended replacement\n---\n* `gemini-2.5-pro`\n* June 17, 2025\n* December 1, 2026\n* `gemini-3.8-flash`\n{% /table %}"""
         self.assertIn("Ambiguous lifecycle routing statement", lifecycle(incomplete)["gemini-2.5-flash"]["review"])
         self.assertEqual(lifecycle(shutdown)["gemini-2.5-pro"]["kind"], "EARLIEST_SHUTDOWN")
+
+    def test_present_tense_endpoint_routing_is_active_not_shutdown(self):
+        sample = """<table>
+<thead><tr><th>Model</th><th>Release date</th><th>Shutdown date</th><th>Recommended replacement</th></tr></thead>
+<tbody>
+<tr><td>`gemini-3.5-flash`</td><td>May 19, 2026</td><td>N/A</td><td>`gemini-3.6-flash` (`gemini-3.5-flash` is no longer available in Google AI Studio; the endpoint is not shutting down and automatically routes API requests to `gemini-3.6-flash`)</td></tr>
+<tr><td>`gemini-3.7-flash`</td><td>August 13, 2026</td><td>N/A</td><td>`gemini-3.8-flash` (`gemini-3.7-flash` is no longer available in Google AI Studio; the endpoint is not shutting down and automatically routes API requests to `gemini-3.8-flash`)</td></tr>
+</tbody>
+</table>
+"""
+        found = lifecycle(sample)
+        self.assertEqual(found["gemini-3.5-flash"]["kind"], "ACTIVE_REDIRECTION")
+        self.assertEqual(found["gemini-3.5-flash"]["targets"], ["gemini-3.6-flash"])
+        self.assertIn("Review active provider redirection", found["gemini-3.5-flash"]["review"])
+        self.assertEqual(found["gemini-3.7-flash"]["kind"], "ACTIVE_REDIRECTION")
+        self.assertEqual(found["gemini-3.7-flash"]["targets"], ["gemini-3.8-flash"])
+        self.assertNotIn("EARLIEST_SHUTDOWN", found["gemini-3.7-flash"])
+
+    def test_effective_date_endpoint_routing_remains_announced_redirection(self):
+        sample = """<table>
+<thead><tr><th>Model</th><th>Release date</th><th>Shutdown date</th><th>Recommended replacement</th></tr></thead>
+<tbody>
+<tr><td>`gemini-2.5-flash`</td><td>June 17, 2025</td><td>December 1, 2026</td><td>`gemini-3.5-flash-lite` (`gemini-2.5-flash` is deprecated and is no longer available in Google AI Studio. Effective December 1, 2026, the endpoint automatically routes API requests to `gemini-3.5-flash-lite`.)</td></tr>
+</tbody>
+</table>
+"""
+        found = lifecycle(sample)["gemini-2.5-flash"]
+        self.assertEqual(found["kind"], "ANNOUNCED_REDIRECTION")
+        self.assertEqual(found["date"], "December 1, 2026")
+        self.assertEqual(found["targets"], ["gemini-3.5-flash-lite"])
+
+    def test_future_endpoint_routing_announcement_remains_non_active(self):
+        sample = """<table>
+<thead><tr><th>Model</th><th>Release date</th><th>Shutdown date</th><th>Recommended replacement</th></tr></thead>
+<tbody>
+<tr><td>`gemini-3.5-flash`</td><td>May 19, 2026</td><td>December 1, 2026</td><td>`gemini-3.6-flash` (`gemini-3.5-flash` is deprecated. Effective December 1, 2026, the endpoint will automatically route API requests to `gemini-3.6-flash`.)</td></tr>
+</tbody>
+</table>
+"""
+        found = lifecycle(sample)["gemini-3.5-flash"]
+        self.assertEqual(found["kind"], "ANNOUNCED_REDIRECTION")
+        self.assertNotEqual(found["kind"], "ACTIVE_REDIRECTION")
+        self.assertEqual(found["targets"], ["gemini-3.6-flash"])
+
+    def test_present_tense_endpoint_routing_matches_published_active_redirection(self):
+        note = ("# Release notes\n## December 1, 2026\n"
+                "* `gemini-3.5-flash` is no longer available in Google AI Studio; the endpoint is not shutting down and "
+                "automatically routes API requests to `gemini-3.6-flash`.\n")
+        known = {"gemini-3.5-flash": {"verifiedOn": "2026-12-06", "facts": ["REDIRECTION_ACTIVE"],
+                                      "redirectTargets": ["gemini-3.6-flash"],
+                                      "replacements": ["gemini-3.6-flash"]}}
+        self.assertEqual(lifecycle_notices(note, known, {"gemini-3.5-flash"}, dt.date(2026, 12, 6)), [])
+        changed = {"gemini-3.5-flash": {**known["gemini-3.5-flash"], "redirectTargets": ["gemini-4-carbon"]}}
+        findings = lifecycle_notices(note, changed, {"gemini-3.5-flash"}, dt.date(2026, 12, 6))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("gemini-3.5-flash", findings[0])
 
     def test_incomplete_published_evidence_does_not_suppress_announcement(self):
         note = ("# Release notes\n## December 1, 2026\n"

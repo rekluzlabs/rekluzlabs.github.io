@@ -74,6 +74,29 @@ class Pricing:
     confident: bool
 
 
+def _standard_html_rows(block):
+    """Read Input/Output Free Tier cells from a raw HTML Standard pricing table."""
+    for rows in _html_tables(block):
+        if not rows or len(rows[0]) < 2:
+            continue
+        headers = [cell.casefold() for cell in rows[0]]
+        if "feature" not in headers or "free tier" not in headers:
+            continue
+        feature_index, tier_index = headers.index("feature"), headers.index("free tier")
+        found = {}
+        for cells in rows[1:]:
+            if len(cells) <= max(feature_index, tier_index):
+                continue
+            feature, value = cells[feature_index].casefold(), cells[tier_index].casefold()
+            if feature.startswith("input price"):
+                found["input"] = value
+            elif feature.startswith("output price"):
+                found["output"] = value
+        if found:
+            return found
+    return {}
+
+
 def prices(markdown):
     result = {}
     for title, body in sections(markdown):
@@ -83,18 +106,23 @@ def prices(markdown):
         if not ids or len(ids) != 1:
             continue
         model = next(iter(ids))
-        standard = re.search(r'(?:\{% tab title="Standard" %\}|^### Standard\s*$)([\s\S]*?)(?=\{% /tab %\}|^### |\Z)', body, re.M)
+        standard = re.search(
+            r'(?:\{% tab title="Standard" %\}|^### Standard\s*$|^Standard\s*$)([\s\S]*?)'
+            r'(?=\{% /tab %\}|^### |^(?:Batch|Flex|Priority|Standard)\s*$|\Z)', body, re.M)
         block = standard.group(1) if standard else ""
         def free_row(name):
             return bool(re.search(r"\* " + name + r" price[^\n]*\n\s*\* Free of charge", block, re.I))
         def unavailable_row(name):
             return bool(re.search(r"\* " + name + r" price[^\n]*\n\s*\* Not available", block, re.I))
-        free = free_row("Input") and free_row("Output")
+        html_rows = _standard_html_rows(block)
+        html_free = html_rows.get("input") == "free of charge" and html_rows.get("output") == "free of charge"
+        html_unavailable = html_rows.get("input") == "not available" and html_rows.get("output") == "not available"
+        free = (free_row("Input") and free_row("Output")) or html_free
         paid_note = bool(re.search(r"(?:not available on the Free tier|no free tier|paid tier only)", body, re.I))
-        paid = paid_note or unavailable_row("Input") and unavailable_row("Output")
+        paid = paid_note or (unavailable_row("Input") and unavailable_row("Output")) or html_unavailable
         restricted = bool(re.search(r"(?:existing|prior|previous) (?:active )?(?:API )?(?:users|use)|limited to.*(?:users|accounts)", body, re.I))
         conflict = free and paid or (free and bool(re.search(r"Every token.*billed", body, re.I)))
-        tier = "RESTRICTED_FREE" if free and restricted else "FREE" if free else "PAID_ONLY" if paid else "UNKNOWN"
+        tier = "UNKNOWN" if conflict else "RESTRICTED_FREE" if free and restricted else "FREE" if free else "PAID_ONLY" if paid else "UNKNOWN"
         caveat = "Standard API free input/output; account eligibility and charges are not guaranteed." if free else "Google documents no Standard API free tier." if paid else "Standard API pricing is not explicit."
         if restricted:
             caveat += " Google documents an access restriction."
@@ -152,6 +180,9 @@ _SHUTDOWN_DATE = re.compile(
     r"([A-Z][a-z]+\s+\d{1,2},\s+\d{4})", re.I)
 _ACTIVE_ROUTING = re.compile(
     r"\b(?:now|currently|already|is\s+in\s+effect|are\s+in\s+effect|has\s+taken\s+effect|have\s+taken\s+effect|in\s+effect)\b", re.I)
+# Present-tense API routing states current request routing explicitly. AI Studio
+# selection availability is separate from API endpoint availability.
+_ACTIVE_API_ROUTING = re.compile(r"\b(?:automatically\s+)?routes\s+API\s+requests?\s+to\b", re.I)
 _FUTURE_ROUTING = re.compile(
     r"\bwill\s+(?:now\s+|then\s+)?(?:automatically\s+)?(?:route|redirect|be\s+routed|be\s+redirected)\b", re.I)
 _UNAFFECTED = re.compile(
@@ -189,6 +220,14 @@ _UNRESTRICTED_NOTICE = re.compile(
 
 def _route_targets(text):
     return sorted(set(_ROUTE_TARGET.findall(text)))
+
+
+def _active_routing(text):
+    if _FUTURE_ROUTING.search(text):
+        return False
+    if _ACTIVE_ROUTING.search(text):
+        return True
+    return bool(_ACTIVE_API_ROUTING.search(text)) and not bool(_EFFECTIVE_DATE.search(text))
 
 
 def _shutdown_day(text):
@@ -253,7 +292,7 @@ def _lifecycle_item(model, date, replacement):
     routing = bool(_ROUTING_LANGUAGE.search(replacement))
     route_targets = _route_targets(replacement)
     effective = _EFFECTIVE_DATE.search(replacement)
-    active = bool(_ACTIVE_ROUTING.search(replacement)) and not bool(_FUTURE_ROUTING.search(replacement))
+    active = _active_routing(replacement)
     if date == "No shutdown date announced":
         return {"facts": ["NO_SHUTDOWN_ANNOUNCED"]}
     if routing:
@@ -331,7 +370,7 @@ def _notice_matches_published(prior, text):
             effective_day = dt.datetime.strptime(" ".join(effective.group(1).split()), "%B %d, %Y").date().isoformat()
         except ValueError:
             return False
-    active = bool(_ACTIVE_ROUTING.search(text)) and not bool(_FUTURE_ROUTING.search(text))
+    active = _active_routing(text)
     says_deprecated = bool(re.search(r"\bdeprecat", text, re.I))
     says_shutdown = bool(re.search(r"\b(?:shut\s*down|shutdown|retir(?:e|ed|ement)|sunset(?:ted)?)\b", text, re.I))
     if routing:
