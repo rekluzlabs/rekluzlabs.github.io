@@ -65,17 +65,17 @@
 <main>
 
 <h1>VaultCuisine Privacy Policy</h1>
-<p class="meta">Last updated: December 7, 2026</p>
+<p class="meta">Last updated: December 23, 2026</p>
 
 <p>VaultCuisine does not collect, store, or sell your personal data. RekluzLabs ("we", "us") built the app to work on your device, with no accounts, no ads, no analytics, and no tracking.</p>
 
 <h2 id="summary">Summary</h2>
 <div class="summary">
 <ul>
-  <li>Your recipes, photos, and shopping lists stay on your device. We run no server and cannot see them.</li>
+  <li>Your recipes, photos, and shopping lists stay on your device. We run no server and cannot see them. When you choose an optional feature that uses the internet, only the content described below is sent to the third party involved.</li>
   <li>There is no sign-up, login, or account of any kind.</li>
   <li>Text recognition runs on your device.</li>
-  <li>The app can make two kinds of network requests: (1) if you choose to use the optional AI structuring feature, it sends your recipe content to Google's Gemini API using your own API key; and (2) if online model advisory updates are enabled, which is the default on a fresh install, it fetches a small public JSON file from GitHub. Advisory requests need no Gemini key and never include your recipes, photos, or API keys.</li>
+  <li>The app makes network requests only for features you use or enable: (1) optional Gemini features and model-list checks, which send requests to Google's Gemini API using your own API key; (2) recipe URL import and web recipe search, which request recipe pages, images, and search results from the websites involved (web search uses DuckDuckGo and then publisher sites); (3) online model advisory updates, which fetch up to three small public JSON files from GitHub (the setting is on by default on a fresh install, but automatic checks run only after Gemini is enabled); and (4) Google Play update checks when you open or resume the app. Recipe URL import and web search work without a Gemini key. Advisory requests need no Gemini key and never include your recipes, photos, or API keys.</li>
   <li>You can turn advisory updates off in the app's settings.</li>
   <li>The app contains no advertising, analytics, or crash-reporting services.</li>
 </ul>
@@ -91,59 +91,79 @@
   <li>App settings, and your Gemini API key if you add one</li>
 </ul>
 <p>This data is not accessible to other apps and is not transmitted to us.</p>
+<p>When you use an internet feature, the app sends limited information directly to the third party involved, as described below. We do not operate a server that receives these requests and do not collect that data.</p>
 
 <h2 id="permissions">Permissions</h2>
 <p>VaultCuisine asks for access only when a feature needs it:</p>
 <ul>
-  <li><strong>Camera:</strong> to photograph a recipe for scanning. Images are processed on your device and saved only if you keep the recipe.</li>
-  <li><strong>Photos and files:</strong> to import an existing recipe image you select. The app reads only the items you pick.</li>
+  <li><strong>Camera:</strong> to photograph a recipe for scanning. Images are processed on your device unless you choose a Gemini feature that sends an image to Google, as described below.</li>
+  <li><strong>Photos and files:</strong> to import an existing recipe image or document you select or share. The app reads only the items you choose.</li>
+  <li><strong>Microphone:</strong> for optional voice search and hands-free cooking commands. Android asks for this permission only when you start a voice feature. Audio is handled by your device's speech recognition service, which may process it online depending on the service and your settings.</li>
+  <li><strong>Internet and network state:</strong> to fetch recipe URLs, images, and search results you request; to contact Google's Gemini API only when you enable and use Gemini; to download model advisory files when enabled; and to ask Google Play for app updates.</li>
+  <li><strong>Notifications, alarms, and display over other apps:</strong> for Cooking Mode timers and alarms, including exact alarms, full-screen alerts, foreground playback, and showing timer controls over other apps.</li>
   <li><strong>Printing:</strong> when you print a recipe, the app hands the formatted recipe to Android's print system. Where it goes after that depends on the printer or print service you choose.</li>
 </ul>
 <p>You can revoke any permission at any time in your device settings.</p>
 
 <h2 id="ocr">Text recognition</h2>
-<p>VaultCuisine uses Google ML Kit text recognition to read the text in your recipe photos. This runs entirely on your device, and the images are not sent to Google or to us for this step.</p>
+<p>VaultCuisine uses Google ML Kit text recognition to read the text in your recipe photos. This runs entirely on your device, and the images are not sent to Google or to us for this step. The camera and gallery cropping step uses the document scanner provided by Google Play services, under Google's own terms. If you choose a Gemini feature that uses an image, that image is sent to Google as described below.</p>
 
-<h2 id="gemini">AI structuring with your own Gemini API key</h2>
-<p>VaultCuisine can organize scanned recipes into titles, ingredients, and steps using Google's Gemini API. This feature is optional and works only if you enter your own Gemini API key ("bring your own key"). We do not provide, proxy, or see this key or the requests made with it.</p>
-<p>When you use this feature:</p>
+<h2 id="gemini">AI features with your own Gemini API key</h2>
+<p>VaultCuisine can use Google's Gemini API for optional features such as organizing scanned recipes into titles, ingredients, and steps; translating a recipe; suggesting dishes or recipe ideas; identifying a dish from a photo; searching for published recipes with Google grounding; writing a recipe description; and listing available Gemini models or checking your connection. These features are optional and work only if you enable Gemini and enter your own Gemini API key ("bring your own key"). We do not provide, proxy, or see this key or the requests made with it.</p>
+<p>When you use a Gemini feature:</p>
 <ul>
-  <li>The app sends the recognized recipe text, and where needed the recipe image, directly from your device to Google's Gemini API.</li>
+  <li>The app sends only the content needed for the feature you choose, such as recognized recipe text, a recipe image, recipe details for translation or description, a discovery prompt or resized photo, or a search prompt.</li>
+  <li>The app sends your API key to Google with each Gemini request.</li>
+  <li>The app also lists available models and checks your connection when you ask it to, or automatically if you enable automatic model refresh (off by default).</li>
   <li>Google processes that content under its own terms and privacy policy. How Google handles API data can depend on the plan tied to your key, so review <a href="https://ai.google.dev/gemini-api/terms">Google's Gemini API terms</a> before use.</li>
   <li>Your API key is stored on your device and is sent only to Google as part of those requests.</li>
   <li>Error messages shown in the app are sanitized so that your key and content are not exposed in them.</li>
 </ul>
-<p>If you do not add a key, the app sends no recipe content anywhere and works with on-device recognition and manual editing. Without a key, the only network requests the app can make are the optional advisory update requests described below.</p>
+<p>If you do not enable Gemini or add a key, no Gemini requests are made. You can still import recipe URLs, search the web, use on-device recognition, and edit recipes manually; those features make the network requests described below.</p>
 
 <h2 id="advisories">Model advisory updates</h2>
-<p>VaultCuisine can check online for advisory information about Gemini models. This is turned on by default on a fresh install, and it does not require a Gemini key.</p>
+<p>VaultCuisine can check online for advisory information about Gemini models. The Online model advisories setting is on by default on a fresh install, but automatic advisory checks run only after Gemini is enabled; turning the setting off stops advisory requests. Advisory requests do not require a Gemini key.</p>
 <ul>
-  <li><strong>What the app does:</strong> the app requests a small, public JSON file hosted on GitHub. It may send a conditional request using an ETag, so the file is downloaded only if it has changed since the last check.</li>
+  <li><strong>What the app does:</strong> the app requests up to three small, public JSON files hosted on GitHub (lifecycle, compatibility, and pricing advisories). It may send a conditional request using an ETag, so a file is downloaded only if it has changed since the last check.</li>
   <li><strong>What may be visible:</strong> like any web request, this can expose to the server your device's IP address, the file requested, the time of the request, and ordinary connection metadata, including the ETag used for the conditional request.</li>
   <li><strong>What is not sent:</strong> advisory requests do not include your recipes, photos, or API keys.</li>
-  <li><strong>Your control:</strong> you can turn advisory updates off in the app's settings. When they are off, the app makes no advisory requests.</li>
-  <li><strong>Who handles the request data:</strong> the file is hosted by GitHub, which handles request data under its own terms and policies, including the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub General Privacy Statement</a>. We do not operate a server that receives these requests and we do not collect this data.</li>
+  <li><strong>Your control:</strong> you can turn advisory updates off in the app's settings. When they are off, the app makes no advisory requests. If Gemini is off, the app does not make automatic advisory requests.</li>
+  <li><strong>Who handles the request data:</strong> the files are hosted by GitHub, which handles request data under its own terms and policies, including the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub General Privacy Statement</a>. We do not operate a server that receives these requests and we do not collect this data.</li>
 </ul>
+
+<h2 id="web">Recipe URL import and web search</h2>
+<p>VaultCuisine can fetch a recipe from a public HTTPS link you enter or share, and can search for published recipes online. These features work without a Gemini key and run only when you choose them.</p>
+<ul>
+  <li><strong>Recipe URL import:</strong> the app requests the recipe page and candidate images directly from the website you specify and any redirects. That website can see your device's IP address, the requested URL, the request time, and ordinary connection metadata. The app does not send your saved recipes or your Gemini API key.</li>
+  <li><strong>Web recipe search:</strong> the app sends your search terms to DuckDuckGo's HTML search page, then requests matching recipe pages and images from the publishers that host them. If you start from a food photo, the dish name identified with your consent may be included in the search. DuckDuckGo and those publishers can see your IP address, your search terms or requested URLs, the request time, and ordinary connection metadata.</li>
+  <li><strong>Google grounding:</strong> when a Gemini recipe search uses Google grounding, the app displays Google-provided search suggestions in an embedded web view. That view may request HTTPS resources from Google domains (google.com, gstatic.com, and googleapis.com). JavaScript is disabled and third-party cookies are blocked.</li>
+  <li><strong>Links opened in other apps:</strong> some buttons open Google Search, Google Images, publisher pages, Gemini API key or terms pages, or Rekluz Labs pages in your browser or email app. Those apps handle the request under their own terms; VaultCuisine itself does not fetch those pages.</li>
+</ul>
+
+<h2 id="updates">App updates</h2>
+<p>When you open or resume VaultCuisine, the app asks Google Play for available update information using Google Play's in-app update service. Google Play can receive your IP address, app version, and device or update metadata under Google's privacy policy. This check does not require a Gemini key and has no in-app setting. If Google Play is unavailable, the app continues normally.</p>
 
 <h2 id="third-parties">Third parties</h2>
 <p>We do not sell, rent, or share your data, because we do not have it. The only third parties involved are:</p>
 <ul>
-  <li><strong>Google Play:</strong> if you install the app through Google Play, Google may collect install and device information under its own privacy policy. We do not receive personal information from this.</li>
-  <li><strong>Google ML Kit:</strong> runs on your device for text recognition, as described above.</li>
-  <li><strong>Google Gemini API:</strong> used only if you add your own key, as described above.</li>
-  <li><strong>GitHub:</strong> hosts the public advisory JSON file and receives advisory requests while advisory updates are enabled, as described above.</li>
+  <li><strong>Google Play:</strong> if you install the app through Google Play, Google may collect install and device information under its own privacy policy. The app also uses Google Play for in-app update checks, as described above. We do not receive personal information from this.</li>
+  <li><strong>Google ML Kit and Google Play services:</strong> run on your device for text recognition, language identification, and the document scanner. Optional speech recognition and text-to-speech use your device's speech services, which may be provided by Google or another provider.</li>
+  <li><strong>Google Gemini API:</strong> used only if you enable Gemini and add your own key, as described above.</li>
+  <li><strong>GitHub:</strong> hosts the public advisory JSON files and receives advisory requests while advisory updates are enabled, as described above.</li>
+  <li><strong>DuckDuckGo and recipe publishers or websites:</strong> receive recipe search queries, recipe page requests, and image requests when you use web search or recipe URL import, as described above.</li>
+  <li><strong>Google web services (google.com, gstatic.com, googleapis.com):</strong> receive requests from the embedded web view when Google grounding suggestions are displayed.</li>
 </ul>
 <p>The app includes no ad networks, analytics tools, or crash-reporting services.</p>
 
 <h2 id="retention">Retention and deletion</h2>
 <p>Your data stays on your device until you delete it. You can delete individual recipes and lists in the app, clear the app's storage in Android settings, or uninstall the app to remove all of its data. Because we hold no copy, there is nothing for us to delete on your behalf.</p>
-<p>If you have Android device backup turned on, your device may back up app data to your Google account under Google's terms. We do not control or receive those backups.</p>
+<p>VaultCuisine disables Android app backup, and its data-extraction rules exclude your Gemini API key and lifecycle acknowledgements from cloud backup and device-to-device transfer. If your device or a device-migration tool copies app data anyway, that copy is handled by Android or the device manufacturer under their terms. We do not control or receive those copies.</p>
 
 <h2 id="children">Children's privacy</h2>
 <p>VaultCuisine does not knowingly collect personal information from anyone, including children under 13. The app has no accounts and no data collection.</p>
 
 <h2 id="security">Security</h2>
-<p>Your data is kept in the app's private storage on your device. The app's network requests are the optional request to Google's Gemini API and the advisory update request to GitHub (unless you turn it off), both sent over an encrypted (HTTPS) connection. Please protect your device with a screen lock, and keep your API key private.</p>
+<p>Your data is kept in the app's private storage on your device. The app's network requests for recipe URL import, web search, the Gemini API, model lists, advisory updates, and Google Play update checks are sent over encrypted HTTPS connections. Your device's speech recognition and text-to-speech services may use their own network connections depending on the service and settings you choose. Please protect your device with a screen lock, and keep your API key private.</p>
 
 <h2 id="changes">Changes to this policy</h2>
 <p>If this policy changes, we will update the date at the top of this page. Material changes will also be noted in the app's release notes.</p>
